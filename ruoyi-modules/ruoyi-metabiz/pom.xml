@@ -12,6 +12,7 @@
     <description>MetaBiz 元数据驱动业务一期（对象/版本/运行时/扩展点）</description>
     <dependencies>
         <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-common-core</artifactId></dependency>
+        <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-common-json</artifactId></dependency>
         <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-api</artifactId></dependency>
         <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-common-doc</artifactId></dependency>
         <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-common-mybatis</artifactId></dependency>

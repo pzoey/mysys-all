@@ -1,9 +1,9 @@
 package org.dromara.metabiz.permission;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import cn.hutool.core.lang.Dict;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.metabiz.meta.domain.MetaFieldEntity;
 import org.dromara.metabiz.runtime.model.PublishedMeta;
@@ -20,8 +20,6 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class MetaPermissionService {
-
-    private final ObjectMapper objectMapper;
 
     public void checkObject(String apiCode, String action) {
         if (LoginHelper.isSuperAdmin()) {
@@ -44,24 +42,25 @@ public class MetaPermissionService {
         return checkFieldAccess(f, false);
     }
 
+    @SuppressWarnings("unchecked")
     private boolean checkFieldAccess(MetaFieldEntity f, boolean view) {
-        JsonNode ext = parseExt(f.getExtJson());
-        if (ext == null || ext.isNull()) return true;
+        Dict ext = parseExt(f.getExtJson());
+        if (ext == null || ext.isEmpty()) return true;
         String permKey = view ? "viewPerm" : "editPerm";
         String rolesKey = view ? "viewRoles" : "editRoles";
-        if (ext.hasNonNull(permKey)) {
-            String perm = ext.get(permKey).asText();
-            if (perm != null && !perm.isBlank()) {
-                return StpUtil.hasPermission(perm);
-            }
+        Object permObj = ext.get(permKey);
+        if (permObj != null && !String.valueOf(permObj).isBlank()) {
+            return StpUtil.hasPermission(String.valueOf(permObj));
         }
-        if (ext.has(rolesKey) && ext.get(rolesKey).isArray()) {
-            Set<String> need = new HashSet<>();
-            ext.get(rolesKey).forEach(n -> need.add(n.asText()));
-            if (need.contains("*")) return true;
+        Object rolesObj = ext.get(rolesKey);
+        if (rolesObj instanceof Collection<?> need) {
+            if (need.isEmpty()) return true;
+            for (Object r : need) {
+                if ("*".equals(String.valueOf(r))) return true;
+            }
             Set<String> mine = currentRoleKeys();
-            for (String r : need) {
-                if (mine.contains(r)) return true;
+            for (Object r : need) {
+                if (mine.contains(String.valueOf(r))) return true;
             }
             return false;
         }
@@ -84,10 +83,10 @@ public class MetaPermissionService {
         return keys;
     }
 
-    private JsonNode parseExt(String raw) {
+    private Dict parseExt(String raw) {
         if (raw == null || raw.isBlank()) return null;
         try {
-            return objectMapper.readTree(raw);
+            return JsonUtils.parseMap(raw);
         } catch (Exception e) {
             return null;
         }

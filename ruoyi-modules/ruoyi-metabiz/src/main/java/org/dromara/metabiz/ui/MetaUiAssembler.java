@@ -1,7 +1,7 @@
 package org.dromara.metabiz.ui;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.metabiz.meta.domain.*;
 import org.dromara.metabiz.permission.MetaPermissionService;
 import org.dromara.metabiz.runtime.model.PublishedMeta;
@@ -15,7 +15,6 @@ import java.util.*;
 public class MetaUiAssembler {
 
     private final MetaPermissionService permissionService;
-    private final ObjectMapper objectMapper;
 
     public Map<String, Object> toUiMeta(PublishedMeta meta) {
         Map<String, Object> root = new LinkedHashMap<>();
@@ -94,7 +93,7 @@ public class MetaUiAssembler {
     private Object parseLayout(String json) {
         if (json == null || json.isBlank()) return null;
         try {
-            return objectMapper.readValue(json, Object.class);
+            return JsonUtils.parseObject(json, Object.class);
         } catch (Exception e) {
             return null;
         }
