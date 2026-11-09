@@ -8,7 +8,7 @@
             <div v-for="g in tab.groups || []" :key="g.code || g.title" class="mb-3">
               <div v-if="g.title" class="text-sm text-gray-500 mb-2">{{ g.title }}</div>
               <el-row :gutter="12">
-                <el-col v-for="f in fieldsOf(g)" :key="f.fieldCode" :span="spanOf(f)">
+                <el-col v-for="f in fieldsOf(g)" :key="f.fieldCode" :span="spanOf(f, g)">
                   <el-form-item :label="f.fieldLabel" :prop="f.fieldCode">
                     <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" />
                   </el-form-item>
@@ -21,7 +21,7 @@
           <div v-for="g in block.groups || defaultGroup(block)" :key="g.code || g.title" class="mb-3">
             <div v-if="g.title" class="text-sm text-gray-500 mb-2">{{ g.title }}</div>
             <el-row :gutter="12">
-              <el-col v-for="f in fieldsOf(g)" :key="f.fieldCode" :span="spanOf(f)">
+              <el-col v-for="f in fieldsOf(g)" :key="f.fieldCode" :span="spanOf(f, g)">
                 <el-form-item :label="f.fieldLabel" :prop="f.fieldCode">
                   <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" />
                 </el-form-item>
@@ -77,7 +77,11 @@ const defaultGroup = (block: MetaLayoutBlock): MetaLayoutGroup[] => {
   if (block.fields?.length) return [{ fields: block.fields }];
   return [];
 };
-const spanOf = (f: MetaField) => (f.widget === 'textarea' || (f.widget || '').startsWith('slot:') ? 24 : 12);
+const spanOf = (f: MetaField, g?: MetaLayoutGroup) => {
+  const fromLayout = g?.fieldSpans?.[f.fieldCode];
+  if (fromLayout) return fromLayout;
+  return f.widget === 'textarea' || (f.widget || '').startsWith('slot:') ? 24 : 12;
+};
 
 watch(
   blocks,

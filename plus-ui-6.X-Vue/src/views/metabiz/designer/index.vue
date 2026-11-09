@@ -1,7 +1,7 @@
 <template>
   <div class="p-2">
     <el-row :gutter="12">
-      <el-col :span="6">
+      <el-col :span="5">
         <el-card shadow="hover">
           <template #header>
             <div class="flex justify-between items-center">
@@ -19,7 +19,7 @@
         </el-card>
       </el-col>
 
-      <el-col :span="18">
+      <el-col :span="19">
         <el-card v-if="activeApi" shadow="hover" v-loading="loading">
           <template #header>
             <div class="flex flex-wrap gap-2 items-center">
@@ -32,12 +32,7 @@
             </div>
           </template>
 
-          <el-alert
-            class="mb-3"
-            type="info"
-            :closable="false"
-            title="已发布版本不可直接改：先建草稿、编辑保存，再发布；回滚走版本历史。"
-          />
+          <el-alert class="mb-3" type="info" :closable="false" title="已发布不可直改：确保草稿 → 编辑保存 → 发布。布局与字段排序随草稿走。" />
 
           <el-tabs v-model="tab">
             <el-tab-pane label="对象" name="object">
@@ -60,54 +55,66 @@
             </el-tab-pane>
 
             <el-tab-pane label="字段" name="fields">
-              <div class="mb-2">
+              <div class="mb-2 flex gap-2 items-center">
                 <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" :disabled="!isDraft" @click="addField">新增字段</el-button>
+                <span class="text-sm text-gray-500">拖拽左侧手柄调整顺序，松手后写回 orderNum</span>
               </div>
-              <el-table :data="bundle?.fields || []" border size="small" max-height="480">
-                <el-table-column label="编码" min-width="110">
-                  <template #default="{ row }"><el-input v-model="row.fieldCode" size="small" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="列名" min-width="110">
-                  <template #default="{ row }"><el-input v-model="row.columnName" size="small" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="标题" min-width="110">
-                  <template #default="{ row }"><el-input v-model="row.fieldLabel" size="small" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="类型" width="110">
-                  <template #default="{ row }">
-                    <el-select v-model="row.dataType" size="small" :disabled="!isDraft">
+              <draggable v-model="bundle.fields" item-key="fieldCode" handle=".field-drag" :disabled="!isDraft" @end="reseqFields">
+                <template #item="{ element: row, index }">
+                  <div class="field-row">
+                    <el-icon class="field-drag" :class="{ disabled: !isDraft }"><Rank /></el-icon>
+                    <el-input v-model="row.fieldCode" size="small" style="width: 110px" :disabled="!isDraft" placeholder="编码" />
+                    <el-input v-model="row.columnName" size="small" style="width: 110px" :disabled="!isDraft" placeholder="列名" />
+                    <el-input v-model="row.fieldLabel" size="small" style="width: 110px" :disabled="!isDraft" placeholder="标题" />
+                    <el-select v-model="row.dataType" size="small" style="width: 100px" :disabled="!isDraft">
                       <el-option v-for="t in dataTypes" :key="t" :label="t" :value="t" />
                     </el-select>
-                  </template>
-                </el-table-column>
-                <el-table-column label="控件" width="120">
-                  <template #default="{ row }">
-                    <el-select v-model="row.widget" size="small" :disabled="!isDraft">
+                    <el-select v-model="row.widget" size="small" style="width: 110px" :disabled="!isDraft">
                       <el-option v-for="t in widgets" :key="t" :label="t" :value="t" />
                     </el-select>
-                  </template>
-                </el-table-column>
-                <el-table-column label="refApi" min-width="110">
-                  <template #default="{ row }"><el-input v-model="row.refApiCode" size="small" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="列表" width="70" align="center">
-                  <template #default="{ row }"><el-checkbox v-model="row.listShow" true-value="1" false-value="0" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="表单" width="70" align="center">
-                  <template #default="{ row }"><el-checkbox v-model="row.formShow" true-value="1" false-value="0" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="虚拟" width="70" align="center">
-                  <template #default="{ row }"><el-checkbox v-model="row.virtualFlag" true-value="1" false-value="0" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="序" width="70">
-                  <template #default="{ row }"><el-input-number v-model="row.orderNum" size="small" :controls="false" :disabled="!isDraft" /></template>
-                </el-table-column>
-                <el-table-column label="操作" width="70" align="center" fixed="right">
-                  <template #default="{ $index }">
-                    <el-button link type="danger" :disabled="!isDraft" @click="bundle!.fields.splice($index, 1)">删</el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
+                    <el-input v-model="row.refApiCode" size="small" style="width: 110px" :disabled="!isDraft" placeholder="refApi" />
+                    <el-checkbox v-model="row.listShow" true-value="1" false-value="0" :disabled="!isDraft">列表</el-checkbox>
+                    <el-checkbox v-model="row.formShow" true-value="1" false-value="0" :disabled="!isDraft">表单</el-checkbox>
+                    <el-checkbox v-model="row.virtualFlag" true-value="1" false-value="0" :disabled="!isDraft">虚拟</el-checkbox>
+                    <el-tag size="small" type="info">#{{ row.orderNum }}</el-tag>
+                    <el-button link type="danger" :disabled="!isDraft" @click="bundle.fields.splice(index, 1); reseqFields()">删</el-button>
+                  </div>
+                </template>
+              </draggable>
+            </el-tab-pane>
+
+            <el-tab-pane label="布局" name="layout">
+              <div class="mb-2 flex gap-2 items-center flex-wrap">
+                <el-select v-model="formViewIndex" style="width: 260px" :disabled="!bundle?.views?.length">
+                  <el-option
+                    v-for="(v, i) in formViewOptions"
+                    :key="i"
+                    :label="`${v.viewCode} (${v.viewType})`"
+                    :value="v.index"
+                  />
+                </el-select>
+                <el-button v-hasPermi="['metabiz:admin:edit']" size="small" plain :disabled="!isDraft" @click="ensureFormView">确保表单视图</el-button>
+                <el-switch v-model="showLayoutJson" active-text="高级 JSON" />
+              </div>
+              <MetaLayoutDesigner
+                v-if="currentFormView"
+                v-model="currentLayout"
+                :fields="layoutFields"
+                :relations="bundle?.relations || []"
+                :disabled="!isDraft"
+                :enable-mode="false"
+              />
+              <el-empty v-else description="请先「确保表单视图」或选择 form 类型视图" />
+              <el-input
+                v-if="showLayoutJson && currentFormView"
+                v-model="currentFormView.layoutJson"
+                class="mt-3"
+                type="textarea"
+                :rows="12"
+                :disabled="!isDraft"
+                placeholder="layout_json"
+                @change="onLayoutJsonManual"
+              />
             </el-tab-pane>
 
             <el-tab-pane label="关联" name="relations">
@@ -138,7 +145,7 @@
               </el-table>
             </el-tab-pane>
 
-            <el-tab-pane label="视图" name="views">
+            <el-tab-pane label="视图JSON" name="views">
               <div class="mb-2">
                 <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" :disabled="!isDraft" @click="addView">新增视图</el-button>
               </div>
@@ -162,13 +169,7 @@
                 <el-table-column label="操作" width="160" align="center" fixed="right">
                   <template #default="{ row }">
                     <el-button link type="primary" @click="previewVersion(row.versionId)">查看</el-button>
-                    <el-button
-                      v-hasPermi="['metabiz:admin:publish']"
-                      link
-                      type="warning"
-                      :disabled="row.publishStatus === 'draft'"
-                      @click="doRollback(row.versionId)"
-                    >回滚</el-button>
+                    <el-button v-hasPermi="['metabiz:admin:publish']" link type="warning" :disabled="row.publishStatus === 'draft'" @click="doRollback(row.versionId)">回滚</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -182,6 +183,7 @@
 </template>
 
 <script setup lang="ts" name="MetaBizDesigner">
+import type { MetaLayout } from '@/api/metabiz/types';
 import {
   ensureMetaDraft,
   listMetaObjects,
@@ -192,6 +194,9 @@ import {
   rollbackMeta,
   saveMetaDraft
 } from '@/api/metabiz/admin';
+import MetaLayoutDesigner from '@/components/metabiz/designer/MetaLayoutDesigner.vue';
+import { Rank } from '@element-plus/icons-vue';
+import draggable from 'vuedraggable';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const objects = ref<any[]>([]);
@@ -200,10 +205,60 @@ const bundle = ref<any>(null);
 const versions = ref<any[]>([]);
 const loading = ref(false);
 const tab = ref('object');
+const showLayoutJson = ref(false);
+const formViewIndex = ref<number>(-1);
 const dataTypes = ['string', 'long', 'int', 'decimal', 'bool', 'date', 'datetime', 'text', 'json'];
 const widgets = ['input', 'textarea', 'number', 'select', 'dict', 'date', 'datetime', 'metaPicker', 'switch'];
 
 const isDraft = computed(() => bundle.value?.version?.publishStatus === 'draft');
+const layoutFields = computed(() =>
+  (bundle.value?.fields || []).map((f: any) => ({ fieldCode: f.fieldCode, fieldLabel: f.fieldLabel }))
+);
+const formViewOptions = computed(() => {
+  const views = bundle.value?.views || [];
+  return views
+    .map((v: any, index: number) => ({ ...v, index }))
+    .filter((v: any) => v.viewType === 'form' || v.viewCode === 'form' || String(v.viewType || '').includes('form'));
+});
+const currentFormView = computed(() => {
+  if (!bundle.value?.views?.length) return null;
+  if (formViewIndex.value >= 0) return bundle.value.views[formViewIndex.value];
+  return formViewOptions.value[0] ? bundle.value.views[formViewOptions.value[0].index] : null;
+});
+
+const parseLayout = (raw?: string): MetaLayout => {
+  if (!raw) return { version: 1, blocks: [] };
+  try {
+    const o = JSON.parse(raw);
+    if (o && typeof o === 'object') return o;
+  } catch {
+    /* ignore */
+  }
+  return { version: 1, blocks: [] };
+};
+
+const currentLayout = computed<MetaLayout>({
+  get: () => parseLayout(currentFormView.value?.layoutJson),
+  set: (v) => {
+    if (!currentFormView.value) return;
+    currentFormView.value.layoutJson = JSON.stringify(v || { version: 1, blocks: [] }, null, 2);
+  }
+});
+
+const onLayoutJsonManual = () => {
+  // keep as-is; designer syncs via watch on modelValue
+};
+
+const syncFormViewIndex = () => {
+  const opts = formViewOptions.value;
+  if (!opts.length) {
+    formViewIndex.value = -1;
+    return;
+  }
+  if (!opts.some((o: any) => o.index === formViewIndex.value)) {
+    formViewIndex.value = opts[0].index;
+  }
+};
 
 const loadObjects = async () => {
   const res = await listMetaObjects();
@@ -221,6 +276,7 @@ const loadDraft = async () => {
     const [d, v] = await Promise.all([loadMetaDraft(activeApi.value), listMetaVersions(activeApi.value)]);
     bundle.value = d.data;
     versions.value = v.data || [];
+    syncFormViewIndex();
   } finally {
     loading.value = false;
   }
@@ -231,12 +287,13 @@ const doEnsureDraft = async () => {
   await loadDraft();
 };
 const doSave = async () => {
+  reseqFields();
   await saveMetaDraft(activeApi.value, bundle.value);
   proxy?.$modal.msgSuccess('草稿已保存');
   await loadDraft();
 };
 const doPublish = async () => {
-  await proxy?.$modal.confirm('确认发布当前草稿？发布后刷新运行时缓存。');
+  await proxy?.$modal.confirm('确认发布当前草稿？发布校验含布局字段引用。');
   await publishMeta(activeApi.value);
   proxy?.$modal.msgSuccess('已发布');
   await loadDraft();
@@ -252,10 +309,17 @@ const previewVersion = async (versionId: number | string) => {
   try {
     const res = await loadMetaVersion(activeApi.value, versionId);
     bundle.value = res.data;
-    tab.value = 'fields';
+    syncFormViewIndex();
+    tab.value = 'layout';
   } finally {
     loading.value = false;
   }
+};
+const reseqFields = () => {
+  if (!bundle.value?.fields) return;
+  bundle.value.fields.forEach((f: any, i: number) => {
+    f.orderNum = (i + 1) * 10;
+  });
 };
 const addField = () => {
   bundle.value.fields = bundle.value.fields || [];
@@ -284,8 +348,62 @@ const addAction = () => {
 };
 const addView = () => {
   bundle.value.views = bundle.value.views || [];
-  bundle.value.views.push({ viewCode: 'default', viewType: 'form', layoutJson: JSON.stringify({ sections: [] }, null, 2) });
+  bundle.value.views.push({
+    viewCode: 'form',
+    viewType: 'form',
+    layoutJson: JSON.stringify({ version: 1, blocks: [] }, null, 2)
+  });
+  syncFormViewIndex();
+};
+const ensureFormView = () => {
+  bundle.value.views = bundle.value.views || [];
+  let idx = bundle.value.views.findIndex((v: any) => v.viewType === 'form' || v.viewCode === 'form');
+  if (idx < 0) {
+    bundle.value.views.push({
+      viewCode: 'form',
+      viewType: 'form',
+      layoutJson: JSON.stringify(
+        {
+          version: 1,
+          blocks: [
+            {
+              code: 'main',
+              title: '主区域',
+              type: 'tabs',
+              tabs: [{ code: 'base', title: '基础', groups: [{ code: 'g1', title: '分组1', fields: [], fieldSpans: {} }] }]
+            }
+          ]
+        },
+        null,
+        2
+      )
+    });
+    idx = bundle.value.views.length - 1;
+  }
+  formViewIndex.value = idx;
+  proxy?.$modal.msgSuccess('表单视图已就绪');
 };
 
 onMounted(loadObjects);
 </script>
+
+<style scoped>
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-blank);
+}
+.field-drag {
+  cursor: move;
+}
+.field-drag.disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+</style>

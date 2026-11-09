@@ -29,6 +29,10 @@ export interface MetaLayoutGroup {
   code?: string;
   title?: string;
   fields?: string[];
+  /** 字段栅格宽度，key=fieldCode，值同 el-col span */
+  fieldSpans?: Record<string, number>;
+  /** W1 预留：审批 mode；对象表单布局不使用 */
+  fieldModes?: Record<string, 'hidden' | 'readonly' | 'editable'>;
   components?: Array<{ slot: string; field?: string }>;
 }
 

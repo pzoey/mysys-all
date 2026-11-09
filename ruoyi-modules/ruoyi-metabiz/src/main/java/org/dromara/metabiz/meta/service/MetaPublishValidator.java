@@ -1,10 +1,17 @@
 package org.dromara.metabiz.meta.service;
+
+import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.metabiz.meta.domain.MetaFieldEntity;
+import org.dromara.metabiz.meta.domain.MetaRelationEntity;
+import org.dromara.metabiz.meta.domain.MetaViewEntity;
 import org.dromara.metabiz.meta.model.MetaDraftBundle;
 import org.dromara.metabiz.meta.model.MetaPublishResult;
 import org.dromara.metabiz.runtime.sql.SqlIdentifiers;
 import org.springframework.stereotype.Component;
+
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -51,7 +58,75 @@ public class MetaPublishValidator {
       }
     }
     if (physical == 0) r.getErrors().add("至少需要一个非虚拟物理字段");
+
+    Set<String> relationCodes = new HashSet<>();
+    if (bundle.getRelations() != null) {
+      for (MetaRelationEntity rel : bundle.getRelations()) {
+        if (!blank(rel.getRelationCode())) relationCodes.add(rel.getRelationCode());
+      }
+    }
+    if (bundle.getViews() != null) {
+      for (MetaViewEntity v : bundle.getViews()) {
+        validateLayout(v, codes, relationCodes, r);
+      }
+    }
     return r;
+  }
+
+  @SuppressWarnings("unchecked")
+  private void validateLayout(MetaViewEntity v, Set<String> fieldCodes, Set<String> relationCodes, MetaPublishResult r) {
+    if (v == null || blank(v.getLayoutJson())) return;
+    Object root;
+    try {
+      root = JsonUtils.parseObject(v.getLayoutJson(), Object.class);
+    } catch (Exception e) {
+      r.getErrors().add("视图 " + v.getViewCode() + " layout_json 不是合法 JSON");
+      return;
+    }
+    if (!(root instanceof Map<?, ?> map)) return;
+    Object blocks = map.get("blocks");
+    if (!(blocks instanceof List<?> list)) return;
+    String tip = "视图[" + v.getViewCode() + "]";
+    for (Object b : list) {
+      if (!(b instanceof Map<?, ?> block)) continue;
+      Object type = block.get("type");
+      if ("relatedList".equals(String.valueOf(type))) {
+        Object api = block.get("apiCode");
+        if (api == null || String.valueOf(api).isBlank()) {
+          r.getErrors().add(tip + " relatedList 缺少 apiCode");
+        }
+        // relationCode 可选；若配置了 code 且本对象有 relations，则校验存在
+        Object code = block.get("code");
+        if (code != null && !relationCodes.isEmpty() && !relationCodes.contains(String.valueOf(code))) {
+          r.getWarnings().add(tip + " relatedList code 未在关联中找到: " + code);
+        }
+        continue;
+      }
+      walkGroups(block.get("groups"), fieldCodes, tip, r);
+      Object tabs = block.get("tabs");
+      if (tabs instanceof List<?> tabList) {
+        for (Object t : tabList) {
+          if (t instanceof Map<?, ?> tab) walkGroups(tab.get("groups"), fieldCodes, tip, r);
+        }
+      }
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private void walkGroups(Object groups, Set<String> fieldCodes, String tip, MetaPublishResult r) {
+    if (!(groups instanceof List<?> list)) return;
+    for (Object g : list) {
+      if (!(g instanceof Map<?, ?> group)) continue;
+      Object fields = group.get("fields");
+      if (fields instanceof List<?> fl) {
+        for (Object f : fl) {
+          String code = String.valueOf(f);
+          if (!fieldCodes.contains(code)) {
+            r.getErrors().add(tip + " 布局引用了不存在的字段: " + code);
+          }
+        }
+      }
+    }
   }
 
   private boolean blank(String s) { return s == null || s.isBlank(); }
