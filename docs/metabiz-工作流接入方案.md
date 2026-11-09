@@ -174,7 +174,7 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 | --- | --- |
 | **L1** | **已实施**：对象设计器字段排序 + 布局设计器；`layout_json`；运行时 `MetaFormLayout`；为审批 `fieldModes` 预留扩展 |
 | **W1** | **已实施**（2026-11-09）：`meta_workflow`（按 `flow_code`）；审批定义选 `apiCode`（忽略对象草稿态，apiCode 创建后不可改）；approveForm 复用 L1 组件；绑定保存/流程发布时写 `form_path`；Schema 补 `wf_*`（出计划、人工确认后执行）；失效字段配置告警 + 运行跳过；`workflowSubmit`；事件回写与删实例只改状态；`workflowGuard`；通用审批页 |
-| **W2** | 待办/已办/抄送联调；办理可填回写；bizExt；重提与撤销 |
+| **W2** | 设计已定（见 §6）；待实施：待办/已办/抄送联调、办理可填回写、bizExt 展示校验、重提与撤销 |
 | **W3** | `variableFields` 与条件网关；可选 SpEL Bean |
 
 ## 4. 风险
@@ -184,3 +184,60 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 ## 5. 待 Tom 决策
 
 无。
+
+## 6. W2 设计（待办联调、可填回写、bizExt、重提撤销）
+
+本方案在 W1 已落地的 `meta_workflow` 绑定、通用审批页、`workflowSubmit`、`ProcessEvent` 回写与 `workflowGuard` 之上，把办理侧页面联调与状态动作收齐。不改 Warm-Flow 内核与 `flow_*` 表结构；运行时仍不按 `apiCode` 写分支；绑定与 `approveForm` 继续落在 `meta_workflow`（按 `flow_code`）。近期关于定义表 `def_config` / 新增列挂钩业务对象的调研结论不纳入本轮实施。
+
+### 6.1 选定做法
+
+待办、已办、抄送与我的单据继续使用现有工作流任务页与 `routerJump`：任务行上的 `formPath` 已是 `/metabiz/approve/index` 时，跳转到通用审批页，query 固定带 `id`（合成 `businessId=apiCode:主键`）、`instanceId`、`taskId`、`type`（办理为可编辑类型，已办/抄送为只读类型）。审批页沿用 W1 的 `getApproveContext` 装载绑定、`approveForm.layout`、字段权限交集与失效字段跳过；顶部继续挂 `approvalButton` / `submitVerify` / `approvalRecord`，办理通过、驳回、退回走引擎既有 `completeTask` 链路，不另造办理 API。
+
+审批人可填字段回写采用「办理提交前自动 patch + 页内显式保存」：在 `submitVerify` 确认办理前，审批页先调用已有 `POST /metabiz/workflow/approve/patch`，只写入当前节点 layout 中最终为 `editable`、且仍存在于最新已发布字段集、并通过字段权限校验的主表字段（含 ref 主键）；关联列表不回写。`patch` 须校验当前登录用户对该 `taskId` 确有待办（与 `workflow:task:edit` 同权），禁止无待办身份改业务行。`workflowGuard` 对常规 MetaBiz 写入口在 `waiting`/`finish` 仍拒绝；patch 走专用通道，不经 list/form 的 update Action。
+
+`bizExt` 在 `workflowSubmit` 启动时按绑定的 `title_field` / `code_field` 从业务行取值，写入 `StartProcessDTO.bizExt`（`businessTitle` / `businessCode`），由引擎现有 LiteFlow 落 `flow_instance_biz_ext`，供待办/已办/抄送列表展示。字段编码用 MetaBiz `fieldCode`（驼峰）；缺字段或空值时该侧留空，不阻断启动。W2 补齐绑定对话框对 title/code 的必填或告警策略，并在联调时核对列表列能读到演示单的编码与标题。
+
+重提与撤销不新增 MetaBiz 状态机：申请人在「我的单据」对进行中实例走平台已有 `PUT /workflow/instance/cancelProcessApply`（`businessId` 为合成串），引擎置 `cancel` 后由既有 `MetaWorkflowProcessListener` 把主行 `wf_status` 回写为 `cancel` 并清 `wf_instance_id`。退回由审批人在办理弹窗选择退回，监听回写 `back`。`draft` / `back` / `cancel` 下主表与子表锁解除，列表上同一 `workflowSubmit` 动作可再次提交；提交前仍校验无 `waiting` 进行中实例。管理员删实例继续走 `deleteInstance`：只把主行打回 `draft` 并清空实例字段，保留业务主行与子行。
+
+### 6.2 涉及文件与接口
+
+后端（在 W1 包上增量，不新开模块）：
+
+| 点 | 路径 / 接口 | W2 动作 |
+| --- | --- | --- |
+| 可填回写 | `MetaWorkflowController` `POST /metabiz/workflow/approve/patch`（已有） | 补齐「当前用户对该 taskId 有待办」校验；办理前由前端先调 |
+| 审批上下文 | `GET /metabiz/workflow/approve/context`（已有） | 按需带回当前节点 key / 可填字段集，供页头与 patch 白名单一致 |
+| 提交 | `WorkflowSubmitActionHandler`（已有 bizExt 赋值） | 核对 title/code 空值与驼峰列映射；重提路径与锁条件回归 |
+| 事件 | `MetaWorkflowProcessListener` | 确认 cancel / back / finish / delete 与 `wf_*` 回写一致，无需按 apiCode 分支 |
+| 锁 | `WorkflowLockService` + `workflowGuard` | 保持；patch 专用通道登记豁免 |
+| 平台撤销 | `FlwInstanceController` `PUT /workflow/instance/cancelProcessApply` | 直接复用，businessId 传合成串 |
+| 平台办理 | 既有 completeTask / 退回接口 | 不改签名 |
+
+前端：
+
+| 点 | 路径 | W2 动作 |
+| --- | --- | --- |
+| 待办/已办/抄送/我的单据 | `plus-ui-6.X-Vue/src/views/workflow/task/*.vue` | 联调 `routerJump`；确认 MetaBiz 任务 `formPath` 进入审批页；我的单据「撤销」对合成 businessId 可用 |
+| 跳转 | `api/workflow/workflowCommon` `routerJump` | 不改契约；核对 query 四元组 |
+| 审批页 | `views/metabiz/approve/index.vue`、`components/metabiz/MetaApproveLayout.vue` | 办理确认前自动 `patchApproveFields`；只读 type 隐藏保存与可填控件；办结回调关页 |
+| 绑定对话框 | `views/workflow/processDefinition/index.vue` 内 MetaBiz 绑定 | 暴露/校验 `titleField`、`codeField` |
+| 列表提交 | `components/metabiz/MetaListPage.vue` | 重提按钮在 `draft/back/cancel` 可见；`waiting/finish` 不展示或禁用 |
+
+数据读写：业务主表只经 patch 与 `ProcessEvent` 改 `wf_*` 及可填业务列；`flow_instance_biz_ext` 只在启动/恢复流程时由引擎写入；`meta_workflow` 仍是绑定与 `approveForm` 唯一配置源；不对 `flow_definition` 做结构变更（`form_path` 回写逻辑保持 W1）。
+
+### 6.3 状态、锁与权限
+
+主行 `wf_status` 与引擎实例状态对齐：`draft` → 提交 → `waiting` → 办理通过至结束 → `finish`；审批退回 → `back`；申请人撤销 → `cancel`；删实例 → `draft`（清 `wf_instance_id`，建议同时清 `wf_flow_code`）。`waiting`/`finish` 下 `workflowGuard` 拒绝主行与已发布关联子表的常规增删改；`back`/`cancel`/`draft` 解锁后可改可重提。`invalid`/`termination` 只读，不提供重提。
+
+权限：任务列表与办理沿用 `workflow:task:list` / `workflow:task:edit`；绑定配置沿用 `workflow:definition:query|edit`；业务列表提交动作沿用对象 Action 权限。审批 layout 的 `hidden`/`readonly`/`editable` 与二期字段权限取更严，超管不绕过审批 `hidden`。撤销仅申请人侧「我的单据」入口（平台现有校验），不在审批页再造撤销按钮。
+
+与 `form_path=/metabiz/approve/index` 的衔接：W1 已在绑定保存与流程发布时回写；W2 联调以任务行 `formPath` 为准，发现空或旧路径时回到绑定对话框触发 `syncFormPath`，不在任务查询里按 apiCode 改写路径。
+
+### 6.4 验收标准（W2 实施后）
+
+1. 用 `admin` 在「工作流演示(Meta)」对草稿单提交后，待办列表出现该单，业务标题/编码列能显示绑定字段映射值；点办理进入 `/metabiz/approve/index`，query 含合成 `id` 与 `taskId`。
+2. 审批页改可填字段后点办理通过：库中业务列已更新，只读字段未变；无待办用户调 patch 被拒。
+3. 两级都通过后主行 `finish`，主/子表常规改删被拒；已办可打开只读审批页，不可保存可填字段。
+4. 退回后主行 `back`，列表可改子表并可再次提交；撤销后主行 `cancel`，同样可改可重提；删实例后主行 `draft`、实例字段清空，业务行与子行仍在。
+5. 抄送列表若产生抄送任务，跳转同一审批页且为只读。全程无 Warm-Flow 内核改动，无按 `apiCode` 的运行时分支，`meta_workflow` 仍为绑定表。
+
