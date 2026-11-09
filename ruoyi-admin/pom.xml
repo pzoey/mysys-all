@@ -98,6 +98,12 @@
             <artifactId>ruoyi-demo</artifactId>
         </dependency>
 
+        <!-- 基础数据模块 -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>ruoyi-base</artifactId>
+        </dependency>
+
         <!--  工作流模块  -->
         <dependency>
             <groupId>org.dromara</groupId>
