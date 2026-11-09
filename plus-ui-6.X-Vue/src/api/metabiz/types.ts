@@ -23,6 +23,7 @@ export interface MetaAction {
   actionCode: string;
   actionName: string;
   actionType?: string;
+  extJson?: string;
 }
 
 export interface MetaLayoutGroup {

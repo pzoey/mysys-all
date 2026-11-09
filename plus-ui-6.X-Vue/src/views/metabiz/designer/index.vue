@@ -140,6 +140,7 @@
                 <el-table-column label="名称" min-width="120"><template #default="{ row }"><el-input v-model="row.actionName" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="类型" width="120"><template #default="{ row }"><el-input v-model="row.actionType" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="handler" min-width="140"><template #default="{ row }"><el-input v-model="row.handlerKey" size="small" :disabled="!isDraft" /></template></el-table-column>
+                <el-table-column label="extJson" min-width="180"><template #default="{ row }"><el-input v-model="row.extJson" size="small" :disabled="!isDraft" placeholder='{"flowCode":"xxx"}' /></template></el-table-column>
                 <el-table-column label="权限后缀" min-width="120"><template #default="{ row }"><el-input v-model="row.permSuffix" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="操作" width="70" align="center"><template #default="{ $index }"><el-button link type="danger" :disabled="!isDraft" @click="bundle!.actions.splice($index, 1)">删</el-button></template></el-table-column>
               </el-table>
@@ -344,7 +345,7 @@ const addRelation = () => {
 };
 const addAction = () => {
   bundle.value.actions = bundle.value.actions || [];
-  bundle.value.actions.push({ actionCode: '', actionName: '', actionType: 'button', handlerKey: '', permSuffix: '', orderNum: bundle.value.actions.length });
+  bundle.value.actions.push({ actionCode: '', actionName: '', actionType: 'button', handlerKey: '', permSuffix: '', extJson: '', orderNum: bundle.value.actions.length });
 };
 const addView = () => {
   bundle.value.views = bundle.value.views || [];

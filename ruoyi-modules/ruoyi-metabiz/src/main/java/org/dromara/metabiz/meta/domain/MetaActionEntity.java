@@ -9,5 +9,5 @@ public class MetaActionEntity implements Serializable {
   @TableId("action_id") private Long actionId;
   private Long versionId; private String actionCode; private String actionName;
   private String actionType; private String handlerKey; private String permSuffix;
-  private Integer orderNum; private String remark;
+  private Integer orderNum; private String remark; private String extJson;
 }

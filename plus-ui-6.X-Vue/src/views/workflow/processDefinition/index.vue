@@ -23,7 +23,71 @@
             <template #header>
               <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
                 <div><h3>筛选条件</h3></div>
-              </div>
+              
+    <!-- MetaBiz 流程绑定 -->
+    <el-dialog v-model="metaBind.visible" :title="'MetaBiz 绑定 - ' + (metaBind.flowCode || '')" width="960px" append-to-body destroy-on-close>
+      <el-form label-width="120px" v-loading="metaBind.loading">
+        <el-form-item label="流程编码">
+          <el-input :model-value="metaBind.flowCode" disabled />
+        </el-form-item>
+        <el-form-item label="业务对象">
+          <el-select
+            v-model="metaBind.apiCode"
+            filterable
+            :disabled="metaBind.apiLocked"
+            placeholder="选择 apiCode（忽略草稿/发布态）"
+            style="width: 100%"
+            @change="onMetaApiChange"
+          >
+            <el-option
+              v-for="o in metaBind.apiOptions"
+              :key="o.apiCode"
+              :label="o.objectName + ' (' + o.apiCode + ')'"
+              :value="o.apiCode"
+            />
+          </el-select>
+          <div class="text-warning text-xs" v-if="metaBind.apiLocked">apiCode 创建后不可改</div>
+        </el-form-item>
+        <el-form-item label="标题字段">
+          <el-select v-model="metaBind.titleField" clearable filterable style="width: 100%">
+            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="编码字段">
+          <el-select v-model="metaBind.codeField" clearable filterable style="width: 100%">
+            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="变量字段">
+          <el-select v-model="metaBind.variableFields" multiple filterable clearable style="width: 100%">
+            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="启用">
+          <el-switch v-model="metaBind.enabled" active-value="1" inactive-value="0" />
+          <span class="ml-2 text-xs text-gray-500">缺 wf_* 列时保存会保持未启用；启用前须先执行 Schema DDL 计划</span>
+        </el-form-item>
+        <el-alert v-if="metaBind.staleFields.length" type="warning" :closable="false" class="mb-2"
+          :title="'失效字段：' + metaBind.staleFields.join(', ')" />
+        <el-alert v-if="metaBind.planMsg" type="info" :closable="false" class="mb-2" :title="metaBind.planMsg" />
+        <el-divider>审批表单（L1 + mode）</el-divider>
+        <div class="mb-2">
+          <el-button size="small" @click="copyFromObjectLayout" :disabled="!metaBind.apiCode">从对象 form 布局复制</el-button>
+        </div>
+        <MetaLayoutDesigner
+          v-if="metaBind.apiCode"
+          v-model="metaBind.layout"
+          :fields="metaBind.fields"
+          :enable-mode="true"
+        />
+      </el-form>
+      <template #footer>
+        <el-button @click="metaBind.visible = false">取消</el-button>
+        <el-button type="primary" :loading="metaBind.saving" @click="saveMetaBind">保存绑定</el-button>
+      </template>
+    </el-dialog>
+
+</div>
             </template>
             <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-width="120px" class="query-form">
               <el-form-item label="流程定义名称" prop="flowName">
@@ -196,6 +260,16 @@
                       查看流程
                     </el-button>
                     <el-button
+                      v-hasPermi="['workflow:definition:edit']"
+                      link
+                      type="warning"
+                      size="small"
+                      icon="Connection"
+                      @click="openMetaBind(scope.row)"
+                    >
+                      MetaBiz绑定
+                    </el-button>
+                    <el-button
                       v-hasPermi="['workflow:definition:publish']"
                       link
                       type="primary"
@@ -337,6 +411,16 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import { useTreeCollapsed } from '@/hooks/tree/useTreeCollapsed';
 import modal from '@/plugins/modal';
 import { download as requestDownload } from '@/utils/request';
+import {
+  getWorkflowBind,
+  saveWorkflowBind,
+  enableWorkflowBind,
+  syncWorkflowFormPath,
+  listWorkflowApiCodes,
+  getWorkflowBindMeta
+} from '@/api/metabiz/workflow';
+import MetaLayoutDesigner from '@/components/metabiz/designer/MetaLayoutDesigner.vue';
+import type { MetaField, MetaLayout } from '@/api/metabiz/types';
 
 const route = useRoute();
 const router = useRouter();
@@ -395,7 +479,169 @@ const form = ref<FlowDefinitionForm>({
 const { ids, selectedRows, single, multiple, handleSelectionChange } = useTableSelection<FlowDefinitionVo, string>(
   item => String(item.id)
 );
+
 const flowCodeList = computed(() => selectedRows.value.map(item => item.flowCode));
+
+const metaBind = reactive({
+  visible: false,
+  loading: false,
+  saving: false,
+  flowCode: '',
+  definitionId: '' as string | number,
+  apiCode: '',
+  apiLocked: false,
+  titleField: '',
+  codeField: '',
+  variableFields: [] as string[],
+  enabled: '0',
+  layout: null as MetaLayout | null,
+  fields: [] as MetaField[],
+  apiOptions: [] as any[],
+  staleFields: [] as string[],
+  planMsg: '',
+  objectFormLayout: null as MetaLayout | null
+});
+
+const openMetaBind = async (row: Partial<FlowDefinitionVo>) => {
+  metaBind.visible = true;
+  metaBind.loading = true;
+  metaBind.flowCode = row.flowCode || '';
+  metaBind.definitionId = row.id || '';
+  metaBind.apiCode = '';
+  metaBind.apiLocked = false;
+  metaBind.titleField = '';
+  metaBind.codeField = '';
+  metaBind.variableFields = [];
+  metaBind.enabled = '0';
+  metaBind.layout = { version: 1, blocks: [] };
+  metaBind.fields = [];
+  metaBind.staleFields = [];
+  metaBind.planMsg = '';
+  metaBind.objectFormLayout = null;
+  try {
+    const opts: any = await listWorkflowApiCodes();
+    metaBind.apiOptions = opts.data || [];
+    const res: any = await getWorkflowBind(metaBind.flowCode);
+    const bind = res.data;
+    if (bind) {
+      metaBind.apiCode = bind.apiCode;
+      metaBind.apiLocked = true;
+      metaBind.titleField = bind.titleField || '';
+      metaBind.codeField = bind.codeField || '';
+      try {
+        metaBind.variableFields = bind.variableFields ? JSON.parse(bind.variableFields) : [];
+      } catch {
+        metaBind.variableFields = [];
+      }
+      metaBind.enabled = bind.enabled || '0';
+      if (bind.approveForm) {
+        try {
+          const j = JSON.parse(bind.approveForm);
+          metaBind.layout = j.layout || j;
+        } catch {
+          metaBind.layout = { version: 1, blocks: [] };
+        }
+      }
+      await onMetaApiChange(metaBind.apiCode);
+    }
+  } finally {
+    metaBind.loading = false;
+  }
+};
+
+const onMetaApiChange = async (apiCode: string) => {
+  if (!apiCode) return;
+  const res: any = await getWorkflowBindMeta(apiCode);
+  const data = res.data || {};
+  metaBind.fields = (data.fields || []).map((f: any) => ({
+    fieldCode: f.fieldCode,
+    fieldLabel: f.fieldLabel,
+    widget: f.widget,
+    formShow: true
+  }));
+  if (data.formLayoutJson) {
+    try {
+      metaBind.objectFormLayout = JSON.parse(data.formLayoutJson);
+    } catch {
+      metaBind.objectFormLayout = null;
+    }
+  } else {
+    metaBind.objectFormLayout = null;
+  }
+};
+
+const copyFromObjectLayout = () => {
+  if (!metaBind.objectFormLayout) {
+    modal.msgWarning('对象尚无 form 布局可复制');
+    return;
+  }
+  // 深拷贝并默认 mode=readonly
+  const layout = JSON.parse(JSON.stringify(metaBind.objectFormLayout)) as MetaLayout;
+  const ensureModes = (g: any) => {
+    g.fieldModes = g.fieldModes || {};
+    for (const c of g.fields || []) {
+      if (!g.fieldModes[c]) g.fieldModes[c] = 'readonly';
+    }
+  };
+  for (const b of layout.blocks || []) {
+    for (const g of b.groups || []) ensureModes(g);
+    for (const tab of b.tabs || []) {
+      for (const g of tab.groups || []) ensureModes(g);
+    }
+  }
+  metaBind.layout = layout;
+  modal.msgSuccess('已复制对象布局，默认 mode=readonly');
+};
+
+const saveMetaBind = async () => {
+  if (!metaBind.flowCode || !metaBind.apiCode) {
+    modal.msgError('flowCode / apiCode 必填');
+    return;
+  }
+  metaBind.saving = true;
+  try {
+    const approveForm = JSON.stringify({ layout: metaBind.layout });
+    const res: any = await saveWorkflowBind({
+      flowCode: metaBind.flowCode,
+      apiCode: metaBind.apiCode,
+      definitionId: metaBind.definitionId,
+      titleField: metaBind.titleField,
+      codeField: metaBind.codeField,
+      variableFields: JSON.stringify(metaBind.variableFields || []),
+      approveForm,
+      forceEnable: metaBind.enabled === '1'
+    });
+    const data = res.data || {};
+    metaBind.staleFields = data.staleFields || [];
+    metaBind.apiLocked = true;
+    if (data.wfColumnPlan?.message) {
+      metaBind.planMsg = data.wfColumnPlan.message + (data.wfColumnPlan.planId ? ' planId=' + data.wfColumnPlan.planId : '');
+    }
+    // 若用户要求启用但服务端因缺列保持0，再显式 enable 会报错——按返回 bind 同步
+    if (data.bind) {
+      metaBind.enabled = data.bind.enabled;
+    }
+    if (metaBind.enabled === '1' && data.bind?.enabled !== '1') {
+      try {
+        await enableWorkflowBind(metaBind.flowCode, true);
+        metaBind.enabled = '1';
+      } catch (e: any) {
+        modal.msgWarning(e?.message || '启用失败：请先执行 wf_* DDL 计划');
+      }
+    } else if (metaBind.enabled === '0' && data.bind?.enabled === '1') {
+      await enableWorkflowBind(metaBind.flowCode, false);
+    }
+    await syncWorkflowFormPath(metaBind.flowCode, metaBind.definitionId);
+    // 同步表单路径到当前编辑框（若打开）
+    if (form.value.flowCode === metaBind.flowCode) {
+      form.value.formPath = '/metabiz/approve/index';
+    }
+    modal.msgSuccess('绑定已保存，form_path 已回写');
+  } finally {
+    metaBind.saving = false;
+  }
+};
+
 const {
   dialog: uploadDialog,
   openDialog: openUploadDialog,
@@ -509,6 +755,13 @@ const handlePublish = async (row?: Partial<FlowDefinitionVo>) => {
   );
   setLoading(true);
   await publish(row.id).finally(() => setLoading(false));
+  if (row.flowCode) {
+    try {
+      await syncWorkflowFormPath(row.flowCode, row.id);
+    } catch (e) {
+      console.warn('syncFormPath', e);
+    }
+  }
   activeName.value = '0';
   await handleQuery();
   modal.msgSuccess('发布成功');

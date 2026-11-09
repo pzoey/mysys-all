@@ -47,6 +47,12 @@ public class MetaDefinitionService {
     return obj;
   }
 
+  public java.util.List<MetaObjectEntity> listObjects() {
+    return objectMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<MetaObjectEntity>lambdaQuery()
+      .orderByAsc(MetaObjectEntity::getApiCode));
+  }
+
+
   private PublishedMeta loadPublished(String apiCode) {
     MetaObjectEntity obj = requireObject(apiCode);
     if (obj.getPublishedVersionId() == null) throw new ServiceException("对象尚未发布: " + apiCode);

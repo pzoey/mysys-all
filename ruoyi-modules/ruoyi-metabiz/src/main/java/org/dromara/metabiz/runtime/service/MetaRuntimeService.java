@@ -17,6 +17,7 @@ import org.dromara.metabiz.runtime.model.MetaQueryRequest;
 import org.dromara.metabiz.runtime.model.PublishedMeta;
 import org.dromara.metabiz.runtime.sql.DynamicSqlBuilder;
 import org.dromara.metabiz.runtime.sql.SqlIdentifiers;
+import org.dromara.metabiz.workflow.service.WorkflowLockService;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ public class MetaRuntimeService {
   private final MetaHandlerRegistry handlerRegistry;
   private final NamedParameterJdbcTemplate jdbc;
   private final MetaRefEnricher refEnricher;
+  private final WorkflowLockService workflowLockService;
   private final DynamicSqlBuilder sqlBuilder = new DynamicSqlBuilder();
 
   public PublishedMeta meta(String apiCode) {
@@ -70,6 +72,7 @@ public class MetaRuntimeService {
     Map<String, Object> data = new LinkedHashMap<>(body == null ? Map.of() : body);
     filterEditable(meta, data);
     applyDefaults(meta, data, true);
+    workflowLockService.assertChildWritable(apiCode, data);
     invokeRecordBefore(meta, data, true);
     invokeFieldBefore(meta, data, true);
     Long id = IdGeneratorUtil.nextLongId();
@@ -89,6 +92,8 @@ public class MetaRuntimeService {
     Object id = data.get(pkFieldCode(meta));
     if (id == null) throw new ServiceException("缺少主键");
     if (loadById(meta, id) == null) throw new ServiceException("记录不存在");
+    workflowLockService.assertMainWritable(apiCode, id);
+    workflowLockService.assertChildWritable(apiCode, data);
     invokeRecordBefore(meta, data, false);
     invokeFieldBefore(meta, data, false);
     updateRow(meta, data, id);
@@ -101,6 +106,9 @@ public class MetaRuntimeService {
     permissionService.checkObject(apiCode, "remove");
     PublishedMeta meta = definitionService.requirePublished(apiCode);
     if (ids == null || ids.isEmpty()) return;
+    for (Object id : ids) {
+      workflowLockService.assertMainWritable(apiCode, id);
+    }
     String table = SqlIdentifiers.quote(meta.getObject().getTableName());
     String pk = SqlIdentifiers.quote(meta.getObject().getPkColumn());
     String logicCol = meta.getObject().getLogicDeleteColumn();
@@ -123,7 +131,22 @@ public class MetaRuntimeService {
     permissionService.checkObject(apiCode, suffix);
     MetaActionHandler handler = handlerRegistry.action(action.getHandlerKey());
     if (handler == null) throw new ServiceException("未注册 ActionHandler: " + action.getHandlerKey());
-    return handler.handle(meta, request == null ? new MetaActionRequest() : request);
+    MetaActionRequest req = request == null ? new MetaActionRequest() : request;
+    if (req.getParams() == null) req.setParams(new HashMap<>());
+    // 合并 Action.extJson（如 workflowSubmit.flowCode），请求参数优先
+    if (action.getExtJson() != null && !action.getExtJson().isBlank()) {
+      try {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> ext = org.dromara.common.json.utils.JsonUtils.parseObject(action.getExtJson(), Map.class);
+        if (ext != null) {
+          for (Map.Entry<String, Object> e : ext.entrySet()) {
+            req.getParams().putIfAbsent(e.getKey(), e.getValue());
+          }
+        }
+      } catch (Exception ignore) {}
+    }
+    req.getParams().putIfAbsent("_actionCode", actionCode);
+    return handler.handle(meta, req);
   }
 
   private void enrich(PublishedMeta meta, Map<String, Object> row) {

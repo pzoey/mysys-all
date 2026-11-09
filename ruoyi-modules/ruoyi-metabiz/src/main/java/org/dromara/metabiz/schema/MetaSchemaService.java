@@ -278,6 +278,79 @@ public class MetaSchemaService {
         return "CREATE TABLE " + table + " (\n  " + String.join(",\n  ", cols) + "\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
     }
 
+
+    /**
+     * 为业务表补齐 wf_status / wf_flow_code / wf_instance_id 的 DDL 计划（不执行）。
+     * 若三列已齐则返回 null；若已有未执行同类计划则复用。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> ensureWorkflowColumnsPlan(String apiCode) {
+        MetaObjectEntity obj = definitionService.requireObject(apiCode);
+        String table = SqlIdentifiers.requireIdent(obj.getTableName(), "table");
+        if (!tableExists(table)) {
+            throw new ServiceException("物理表不存在: " + table);
+        }
+        Map<String, String> physical = loadPhysicalColumns(table);
+        List<ColumnDiff> diffs = new ArrayList<>();
+        List<String> ddlLines = new ArrayList<>();
+        record Col(String name, String type, String note) {}
+        List<Col> need = List.of(
+            new Col("wf_status", "varchar(32) DEFAULT 'draft'", "审批状态"),
+            new Col("wf_flow_code", "varchar(64) DEFAULT NULL", "当前流程编码"),
+            new Col("wf_instance_id", "bigint DEFAULT NULL", "当前流程实例ID")
+        );
+        for (Col c : need) {
+            if (!physical.containsKey(c.name())) {
+                ColumnDiff d = new ColumnDiff();
+                d.setChangeType("ADD");
+                d.setColumnName(c.name());
+                d.setMetaType(c.type());
+                d.setDdlFragment("ADD COLUMN " + SqlIdentifiers.quote(c.name()) + " " + c.type());
+                d.setNote(c.note());
+                diffs.add(d);
+                ddlLines.add("ALTER TABLE " + SqlIdentifiers.quote(table) + " " + d.getDdlFragment() + ";");
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("apiCode", apiCode);
+        result.put("tableName", table);
+        result.put("missingCount", diffs.size());
+        if (diffs.isEmpty()) {
+            result.put("planId", null);
+            result.put("message", "wf_* 三列已齐，无需计划");
+            return result;
+        }
+        // 复用未执行的同类 draft/confirmed 计划
+        List<MetaSchemaPlanEntity> existing = planMapper.selectList(Wrappers.<MetaSchemaPlanEntity>lambdaQuery()
+            .eq(MetaSchemaPlanEntity::getApiCode, apiCode)
+            .in(MetaSchemaPlanEntity::getPlanStatus, List.of("draft", "confirmed"))
+            .orderByDesc(MetaSchemaPlanEntity::getCreateTime));
+        for (MetaSchemaPlanEntity ep : existing) {
+            if (ep.getDdlText() != null && ep.getDdlText().contains("wf_status")) {
+                result.put("planId", ep.getPlanId());
+                result.put("planStatus", ep.getPlanStatus());
+                result.put("ddlText", ep.getDdlText());
+                result.put("message", "复用已有 wf_* 计划");
+                return result;
+            }
+        }
+        MetaSchemaPlanEntity plan = new MetaSchemaPlanEntity();
+        plan.setPlanId(IdGeneratorUtil.nextLongId());
+        plan.setApiCode(apiCode);
+        plan.setVersionId(obj.getPublishedVersionId() != null ? obj.getPublishedVersionId() : obj.getDraftVersionId());
+        plan.setPlanStatus("draft");
+        plan.setPlanJson(JsonUtils.toJsonString(diffs));
+        plan.setDdlText(String.join("\n", ddlLines));
+        plan.setRemark("W1 工作流 wf_* 列（人工确认后执行）");
+        plan.setDelFlag("0");
+        planMapper.insert(plan);
+        result.put("planId", plan.getPlanId());
+        result.put("planStatus", plan.getPlanStatus());
+        result.put("ddlText", plan.getDdlText());
+        result.put("message", "已生成 wf_* DDL 计划，请人工确认后执行");
+        return result;
+    }
+
     private String mapMysqlType(MetaFieldEntity f) {
         String dt = f.getDataType() == null ? "string" : f.getDataType().toLowerCase(Locale.ROOT);
         return switch (dt) {

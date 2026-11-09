@@ -18,15 +18,17 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 
 ## 2. 选定做法
 
-本方案在不改 Warm-Flow 内核与流程定义结构、不按 `apiCode` 在通用运行时堆分支的前提下，把流程接到 MetaBiz 的 meta 发布模型与 Handler 扩展点上。引擎 `business_id` 固定为 `apiCode + ':' + 记录主键`；启动与首节点办理走 `WorkflowService.startCompleteTask`；状态变更只消费 `ProcessEvent` / `ProcessDeleteEvent`。
+本方案在不改 Warm-Flow 内核与流程定义结构、不按 `apiCode` 在通用运行时堆分支的前提下，把流程接到 MetaBiz 运行时与 Handler 扩展点上。引擎 `business_id` 固定为 `apiCode + ':' + 记录主键`；启动与首节点办理走 `WorkflowService.startCompleteTask`；状态变更只消费 `ProcessEvent` / `ProcessDeleteEvent`。
 
-**流程与业务对象的绑定入口在 Warm-Flow 审批定义侧**：配置/发布流程定义时选择 MetaBiz `apiCode`；一个 `flowCode` 绑定且仅绑定一个 `apiCode`；同一 `apiCode` 允许被多个 `flowCode` 绑定（一对象多流程）。对象设计器不提供「选 flowCode」作为主入口。绑定落库仍写入该对象当前草稿对应的 `meta_workflow` 行（`flow_code` + `api_code` 语义由对象版本承载），随对象草稿保存与发布生效；对 `flow_definition` **只在对象发布（或绑定确认发布）时回写 `form_path=/metabiz/approve/index`**，不把 `approveForm` 塞进定义表 ext/def_config/节点 ext。通用审批页路径固定为 `/metabiz/approve/index`。
+**流程与业务对象的绑定入口在 Warm-Flow 审批定义侧**：创建或编辑流程定义时选择 MetaBiz `apiCode`。选择时**不看对象草稿/发布状态**，不按 `apiCode` 自动 `ensureDraft`，也不要求操作者先到对象设计器建草稿；只要 `apiCode` 在 `meta_object` 中存在即可落绑定。一个 `flowCode` 绑定且仅绑定一个 `apiCode`，**绑定一旦创建，`apiCode` 不可更改**；同一 `apiCode` 仍允许被多个 `flowCode` 绑定。对象设计器既有草稿/发布/回滚机制保持不变，也不再承担「选 flowCode / 存审批表单」的主数据职责。
 
-对象常规表单的 `meta_view.layout_json` 与审批侧 `approveForm.layout` 共用 L1 **可视化拖拽布局设计器**与同一套运行时渲染组件；审批布局在相同节点上再标注 `mode`（`hidden` / `readonly` / `editable`）。主表 ref、关联列表一期只读、以及 `waiting`/`finish` 主表与子表锁写等规则仍按下文执行。
+审批表单 `approveForm`（含 layout + mode）挂在该审批定义的绑定记录上，**不随对象 meta 版本发布**。运行时与配置校验一律按该 `apiCode` **当前最新已发布**对象字段/关联渲染；对象草稿中的字段变更不影响已保存的审批布局，直至对象发布后，审批页按新已发布字段集解释 layout。对 `flow_definition` 在绑定保存（或流程定义发布）时回写 `form_path=/metabiz/approve/index`，不把 `approveForm` 写入定义表 ext/def_config/节点 ext。通用审批页路径固定为 `/metabiz/approve/index`。
+
+对象常规表单的 `meta_view.layout_json` 与审批侧 `approveForm.layout` 共用 L1 **可视化拖拽布局设计器**与同一套运行时渲染组件；审批布局在相同节点上再标注 `mode`。主表 ref、关联列表一期只读、以及 `waiting`/`finish` 主表与子表锁写等规则仍按下文执行。
 
 ### 2.1 统一审批列与 Schema 补列
 
-凡启用流程的对象，业务物理表强制具备下列三列（列名固定，不按对象改名）：
+凡已被任一流程绑定的业务对象，物理表强制具备下列三列（列名固定）：
 
 | 列名 | 类型建议 | 含义 |
 | --- | --- | --- |
@@ -34,96 +36,39 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 | `wf_flow_code` | `varchar(64)` | 当前（或最近一次）关联的流程编码 |
 | `wf_instance_id` | `bigint` | 当前进行中实例 ID；无进行中实例时为空 |
 
-对象在设计器勾选启用流程、或保存含流程绑定的草稿时，经 Schema Manager 比对物理表：缺列则生成 DDL 计划（ADD COLUMN），人工确认执行后再允许发布启用。禁止静默改表。这三列同时进入该对象已发布字段清单（可 `listShow`，默认表单区按审批布局控制显隐），与业务启停字段（如 `status`）互不占用。
+首次将某 `apiCode` 绑定到任一 `flowCode` 时，经 Schema Manager 比对该对象物理表：缺列则生成 DDL 计划，人工确认执行后再允许该绑定启用提交。禁止静默改表。三列与业务启停字段（如 `status`）互不占用。
 
-主记录锁写规则固定：`wf_status` 为 `waiting` 或 `finish` 时，常规 MetaBiz 对该主行的增删改拒绝；`back` / `cancel` / `draft` 允许修改后再次提交；`invalid` / `termination` 只读。列表与常规表单在锁定态隐藏编辑入口。子表与关联列表的锁写与主记录同一套状态规则，见 2.5、2.6。
+主记录锁写：`wf_status` 为 `waiting` 或 `finish` 时，常规 MetaBiz 对该主行增删改拒绝；`back` / `cancel` / `draft` 允许修改后再次提交；`invalid` / `termination` 只读。子表/关联列表锁写与主记录同一套状态，见 2.5、2.6。
 
 ### 2.2 共用拖拽布局模型
 
-布局 JSON 统一为「页面 → 区块 → Tab → 分组 → 字段或关联列表」树。对象表单写入 `meta_view.layout_json`（`viewType` 为 form/detail 等既有约定）；审批写入 `meta_workflow.approve_form` 内各节点的 `layout`。二者结构同构，差异仅在于审批节点上的字段/关联带 `mode`（及可选 `required`），对象表单布局不写审批 `mode`。
+布局 JSON 统一为「页面 → 区块 → Tab → 分组 → 字段或关联列表」树。对象表单写入 `meta_view.layout_json`（随对象版本草稿/发布）；审批写入绑定表 `approve_form` 内各节点的 `layout`。二者结构同构；审批节点上的字段/关联另带 `mode`（及可选 `required`）。
 
-对象表单 `layout_json` 示例：
+对象表单 `layout_json` 继续由对象设计器 L1 维护（已实施），示例结构与二期种子一致（`version` + `blocks`/`tabs`/`groups`/`fields`，可选 `fieldSpans`）。审批侧可从对象**最新已发布** form 布局一键复制为初始 `approveForm.layout`，再标 mode。
 
-```json
-{
-  "version": 1,
-  "blocks": [
-    {
-      "key": "main",
-      "title": "基本信息",
-      "tabs": [
-        {
-          "key": "base",
-          "title": "主档",
-          "groups": [
-            {
-              "key": "g1",
-              "title": "标识",
-              "items": [
-                { "type": "field", "fieldCode": "itemCode" },
-                { "type": "field", "fieldCode": "itemName" },
-                { "type": "field", "fieldCode": "groupId" }
-              ]
-            },
-            {
-              "key": "g2",
-              "title": "金额",
-              "items": [
-                { "type": "field", "fieldCode": "amount" },
-                { "type": "field", "fieldCode": "currency" },
-                { "type": "field", "fieldCode": "remark" }
-              ]
-            }
-          ]
-        },
-        {
-          "key": "bom",
-          "title": "BOM",
-          "groups": [
-            {
-              "key": "g_bom",
-              "title": "明细",
-              "items": [
-                { "type": "relation", "relationCode": "bomLines" }
-              ]
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-```
+### 2.3 绑定存贮：`meta_workflow`（按 flowCode 归属）
 
-设计器组件（建议挂在对象设计器内「布局」页签，流程页签复用同一组件）提供：从本版本字段/关联面板拖入画布、调整区块与 Tab 顺序、分组折叠标题、删除未使用项。未放入布局树的字段在对象表单按既有兜底策略处理（可继续用二期默认列表/表单显隐）；审批侧未出现在布局中的字段视为不展示（等价 `hidden`）。
+表名沿用 **`meta_workflow`**，但**不再挂 `version_id`、不再作为对象 meta 版本子表**。一行对应一个审批定义绑定，以 `flow_code` 唯一标识，归属 Warm-Flow 审批定义侧配置生命周期。
 
-### 2.3 版本化多流程绑定：`meta_workflow`（审批定义选对象）
-
-审批配置的唯一存贮仍是 meta 版本子表 **`meta_workflow`**：按对象 `version_id` 归属，**一对象版本下多行，一行对应一个 `flowCode`**（故同一 `apiCode` 可挂多流程；每个 `flowCode` 只对应一个 `apiCode`）。行内持有 `approveForm`（布局 + mode）、标题字段、变量白名单等。
-
-绑定与审批表单的配置入口：在 Warm-Flow **审批定义**（流程定义编辑/扩展配置）中选择已发布或可草稿编辑的 MetaBiz `apiCode`；选定后打开/跳转到该对象的审批表单布局编辑（复用 L1 拖拽组件，并提供 mode 标注）。也可从对象设计器「流程」页签查看本对象已绑定的 `flowCode` 列表并跳转编辑 `approveForm`，但**新增绑定以审批定义侧选对象为准**。改动写入该对象草稿的 `meta_workflow`，须对象「保存草稿 → 发布」后运行时才生效。Warm-Flow 只维护流程图与办理人；不把 `approveForm` 写入 `flow_definition` 的 ext/def_config/节点 ext。
-
-行级属性示意：
-
-| 列/属性 | 含义 |
+| 列 | 含义 |
 | --- | --- |
 | `workflow_id` | 主键 |
-| `version_id` | 所属 meta 版本 |
-| `binding_id` | 绑定稳定键 |
-| `enabled` | 是否启用 |
-| `flow_code` | Warm-Flow 已发布编码，同版本内唯一 |
+| `flow_code` | Warm-Flow 流程编码，**唯一**；创建后不可改 |
+| `api_code` | 绑定的 MetaBiz 对象编码；**创建后不可改** |
+| `definition_id` | 可选，关联 `flow_definition.id` 便于联查 |
+| `enabled` | 是否启用（未补齐 `wf_*` 列前可存为未启用） |
 | `title_field` / `code_field` | 映射 `flow_instance_biz_ext` |
-| `variable_fields` | 提交写入流程变量的字段白名单 |
-| `approve_form` | 审批表单 JSON（布局 + mode，见下） |
+| `variable_fields` | 提交写入流程变量的字段白名单（JSON 数组） |
+| `approve_form` | 审批表单 JSON（layout + mode） |
 | `remark` | 备注 |
+| 审计列 | `create_by` / `create_time` / `update_by` / `update_time` / `del_flag` 等按平台惯例 |
 
-`approve_form` 示例：在共用 `layout` 树上为字段/关联标注 mode；`default` 为节点回落，`nodes.{nodeCode}` 覆盖当前任务节点。可从对象 `layout_json` 一键复制为审批初始布局，再改 mode。
+配置入口：Warm-Flow 审批定义页选择 `apiCode`（忽略对象草稿态）→ 保存绑定行并编辑 `approveForm`（复用 L1 拖拽组件 + mode）。对象设计器可提供「查看哪些 flowCode 绑了本对象」的只读列表并跳转审批定义，但不编辑绑定主键、不存审批 JSON。Warm-Flow 继续只维护流程图与办理人。
+
+`approve_form` 示例：
 
 ```json
 {
-  "bindingId": "bind_price_approve",
-  "enabled": true,
-  "flowCode": "item_price_approve",
   "titleField": "itemName",
   "codeField": "itemCode",
   "variableFields": ["amount", "currency", "groupId"],
@@ -133,146 +78,109 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
         "version": 1,
         "blocks": [
           {
-            "key": "main",
+            "code": "main",
             "title": "审批信息",
+            "type": "tabs",
             "tabs": [
               {
-                "key": "base",
+                "code": "base",
                 "title": "主档",
                 "groups": [
                   {
-                    "key": "g1",
+                    "code": "g1",
                     "title": "标识",
-                    "items": [
-                      { "type": "field", "fieldCode": "itemCode", "mode": "readonly" },
-                      { "type": "field", "fieldCode": "itemName", "mode": "readonly" },
-                      { "type": "field", "fieldCode": "groupId", "mode": "editable", "required": true },
-                      { "type": "field", "fieldCode": "amount", "mode": "editable", "required": true },
-                      { "type": "field", "fieldCode": "remark", "mode": "editable", "required": false }
-                    ]
+                    "fields": ["itemCode", "itemName", "groupId", "amount", "remark"],
+                    "fieldSpans": { "itemCode": 12, "itemName": 12, "groupId": 12, "amount": 12, "remark": 24 },
+                    "fieldModes": {
+                      "itemCode": "readonly",
+                      "itemName": "readonly",
+                      "groupId": "editable",
+                      "amount": "editable",
+                      "remark": "editable"
+                    }
                   }
                 ]
               },
               {
-                "key": "bom",
+                "code": "bom",
                 "title": "BOM",
-                "groups": [
-                  {
-                    "key": "g_bom",
-                    "title": "明细",
-                    "items": [
-                      { "type": "relation", "relationCode": "bomLines", "mode": "readonly" }
-                    ]
-                  }
-                ]
+                "groups": []
               }
             ]
+          },
+          {
+            "code": "bomRel",
+            "title": "BOM组成",
+            "type": "relatedList",
+            "apiCode": "baseBom",
+            "foreignField": "parentItemId",
+            "localField": "itemId",
+            "inlineEdit": false,
+            "mode": "readonly"
           }
         ]
       }
     },
     "nodes": {
       "managerApprove": {
-        "layout": {
-          "version": 1,
-          "blocks": [
-            {
-              "key": "main",
-              "title": "审批信息",
-              "tabs": [
-                {
-                  "key": "base",
-                  "title": "主档",
-                  "groups": [
-                    {
-                      "key": "g1",
-                      "title": "标识",
-                      "items": [
-                        { "type": "field", "fieldCode": "itemCode", "mode": "readonly" },
-                        { "type": "field", "fieldCode": "groupId", "mode": "readonly" },
-                        { "type": "field", "fieldCode": "amount", "mode": "readonly" },
-                        { "type": "field", "fieldCode": "remark", "mode": "readonly" }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "key": "bom",
-                  "title": "BOM",
-                  "groups": [
-                    {
-                      "key": "g_bom",
-                      "title": "明细",
-                      "items": [
-                        { "type": "relation", "relationCode": "bomLines", "mode": "readonly" }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
+        "layout": { "...": "同构；各字段 fieldModes 多为 readonly" }
       }
     }
   }
 }
 ```
 
-字段 `mode` 仅允许 `hidden` / `readonly` / `editable`；关联列表一期仅允许 `hidden` / `readonly`，渲染复用 `MetaRelatedList`，审批页内不增删改子行。未出现在该节点 `layout` 中的字段/关联视为 `hidden`。
+字段 `mode`：`hidden` / `readonly` / `editable`；关联列表一期仅 `hidden` / `readonly`。主表 ref：readonly 出 Label，editable 用 `MetaPicker`；可填回写含 ref 主键，并校验目标对象最新已发布定义与记录范围。
 
-主表 ref（`widget=metaPicker` 或声明 `refApiCode`）：**readonly** 显示关联 Label；**editable** 使用二期 `MetaPicker`。可填回写白名单包含 ref 主键；校验目标对象已发布且所选行在当前用户对该目标的记录范围内。
+**字段/关联失效规则：** 配置页打开或保存 `approveForm` 时，对照 `apiCode` 最新已发布字段与关联：引用已不存在的 `fieldCode` / `relationCode` / relatedList `apiCode` → **配置页告警列表展示**，允许暂存但不阻断编辑；审批运行时渲染**跳过**这些项（不报错打断整页），可填回写白名单也不包含它们。对象重新发布补回同名字段后，无需改绑定即可再次显示（layout 中仍保留该编码）。
 
-发布校验：`flowCode` 已发布且同版本唯一；`layout` 内 `fieldCode` / `relationCode` 属于本版本；ref 的 `refApiCode` 已发布；审批 `layout` 合法；一期关联无 `editable`。
+绑定保存校验：`api_code` 在 `meta_object` 存在；`flow_code` 对应流程定义存在；`api_code` 创建后只读；`approve_form` JSON 结构合法；一期关联无 `editable`。不要求对象当前有草稿，也不把绑定写入对象版本包。
 
-同一对象可有多条启用绑定（多个 `flowCode` → 同一 `apiCode`）。提交时仍由业务 Action（`handlerKey=workflowSubmit` + `extJson.flowCode` 或 `bindingId`）指定走哪一条已绑定流程；`flowCode` 必须已在该对象已发布的 `meta_workflow` 中且 `enabled`。同一业务行同时最多一个进行中实例；仅 `draft` / `back` / `cancel` 可启动。`finish` 保留 `wf_flow_code` 与最后 `wf_instance_id`；`back` / `cancel` 清空 `wf_instance_id`、保留 `wf_flow_code`。
+提交时由业务 Action（`handlerKey=workflowSubmit` + `extJson.flowCode`）指定流程；该 `flowCode` 须在 `meta_workflow` 且 `enabled`。同一业务行同时最多一个进行中实例；仅 `draft` / `back` / `cancel` 可启动。
 
-对象发布成功后，按本版本启用行的 `flow_code` 自动把对应 `flow_definition.form_path` 写成 `/metabiz/approve/index`，除此不改 Warm-Flow 定义。
+**`form_path` 回写时机：** 绑定首次保存成功，或流程定义发布成功时，将对应 `flow_definition.form_path` 写成 `/metabiz/approve/index`。与对象发布流水线解耦。
 
 ### 2.4 Action 提交审批
 
-通用 Handler `workflowSubmit`：按 Action 的 `flowCode` 加载已发布 `meta_workflow` 行 → 加载主行 → 校验无进行中实例且状态允许 → `StartProcessDTO`（`businessId=apiCode:主键`，变量含 `apiCode` 与 `variableFields` 快照含 ref 主键，`bizExt` 用 title/code）→ `startCompleteTask`。`wf_*` 以 `ProcessEvent`（`submit=true`）回写为准。
+`workflowSubmit`：按 Action 的 `flowCode` 读 `meta_workflow` → 用行内 `api_code` 加载业务主行 → 校验无进行中实例且 `wf_status` 允许 → `StartProcessDTO`（`businessId=apiCode:主键`，变量含 `apiCode` 与有效 `variableFields` 快照，`bizExt` 用 title/code）→ `startCompleteTask`。`wf_*` 以 `ProcessEvent`（`submit=true`）回写为准。
 
 ### 2.5 状态同步与删实例
 
-单一 `@EventListener` 消费 `ProcessEvent` / `ProcessDeleteEvent`：能解析 `apiCode:id` 且存在已发布 `meta_workflow` 才处理。更新 `wf_status` 与 `wf_flow_code` / `wf_instance_id`；禁止按 `apiCode` 分支。删实例只把主行置 `draft` 并清空 `wf_instance_id`（建议同时清空 `wf_flow_code`），不删业务主行与子表行。
+单一 `@EventListener`：能解析 `apiCode:id` 且该 `apiCode` 存在任一启用 `meta_workflow` 绑定才处理。更新 `wf_status` / `wf_flow_code` / `wf_instance_id`。删实例只回写主行为 `draft` 并清空 `wf_instance_id`（建议同时清空 `wf_flow_code`），不删业务主行与子表行。
 
-### 2.6 记录锁（workflowGuard，主表与子表一致）
+### 2.6 记录锁（workflowGuard）
 
-启用流程时挂上 `workflowGuard`。主行 `wf_status ∈ {waiting, finish}` 时：拒绝主行常规 update/delete；对该主行下经 `meta_relation` 定位的关联/子表行的 create/update/delete 一并拒绝。`back` / `cancel` / `draft` 下子表恢复可维护。审批办理对主表可填字段（含 ref）的回写走专用通道，须校验当前用户确有对应待办。
+对象存在启用绑定后挂上 `workflowGuard`。主行 `wf_status ∈ {waiting, finish}` 时拒绝主行常规改删，并对该主行下经 `meta_relation`（按**最新已发布**对象定义）定位的子表行拒绝 create/update/delete。`back` / `cancel` / `draft` 下子表恢复可维护。审批可填字段回写走专用通道，须校验当前用户确有对应待办。
 
 ### 2.7 通用审批页与布局渲染
 
-仅保留 `plus-ui-6.X-Vue/src/views/metabiz/approve/index.vue`。顶部复用 `ApprovalButton` / `SubmitVerify` / `ApprovalRecord`；下方用与对象表单相同的布局渲染组件，输入为当前节点 `approveForm` 的 `layout`（解析 mode 后）。对象业务页的 `MetaFormHost` 等同理消费 `layout_json`。禁止再为单对象/单流程做模板页。
+仅保留 `/metabiz/approve/index`。顶部复用审批组件；下方用 L1 布局渲染组件消费当前节点 `approveForm.layout`（解析 mode；跳过已失效字段）。对象业务页仍消费对象版本内 `layout_json`。
 
-路由 query：`id`（合成 `businessId`）、`instanceId`、`type`、`taskId`。按 `wf_flow_code` 取绑定，再取 `nodes[nodeCode]` 或 `default` 的 `layout`。
+路由 query：`id`（合成 `businessId`）、`instanceId`、`type`、`taskId`。按任务/`wf_flow_code` 取 `meta_workflow` 行。
 
-**权限合并（取更严）：** 遍历 layout 中的 field/relation → 得到审批 `mode` → 与二期字段权限交集（隐藏优先，其次只读，两侧可编辑才可编辑；`required` 仅在最终可编辑时生效）。关联列表一期只按 JSON 显隐。超管也不绕过审批 layout 中的 `hidden`。
+权限合并（取更严）：layout 的 mode ∩ 二期字段权限（隐藏优先，其次只读）；`required` 仅最终可编辑时生效。关联列表一期只按 JSON 显隐。超管不绕过审批 `hidden`。
 
-`type=approval` 办理通过时，将本节点最终为 `editable` 的主表字段（含 ref）白名单回写后 complete；关联列表不回写。`type=view` 全部只读。发起人在 `back`/`cancel` 下走常规业务页（对象 layout）修改后再 Action 重提。待办等继续 `routerJump`。
+办理通过时回写本节点最终 `editable` 且仍存在于已发布字段集中的主表字段（含 ref）；关联列表不回写。待办继续 `routerJump`。
 
 ### 2.8 条件分支
 
-提交时只把该行 `variableFields` 写入流程变量。网关 SpEL 读变量。若需服务端再取数，只允许一个通用 SpEL Bean，且 `fieldCode` ∈ 该行 `variableFields`。
+提交时写入仍有效的 `variableFields`。网关 SpEL 读变量。可选一个通用 SpEL Bean，且 `fieldCode` ∈ 该绑定白名单并存在于最新已发布字段。
 
 ## 3. 边界与分期
 
-不替换 Warm-Flow 设计器。审批 JSON 只存 `meta_workflow`；对 `flow_definition` 仅写 `form_path`。拖拽布局是相对二期「手写/种子 layout_json」的**新增能力**：设计器组件与对象表单消费、审批页消费必须共用，避免两套布局模型。主行 `waiting`/`finish` 时主表与关联子表一并锁写；一期审批内关联列表只读。多租户沿用现有能力。
-
-拖拽设计器工作量独立且偏前端，推荐与工作流接入拆期，避免 W1 同时承载「布局画布 + 流程绑定 + 事件锁 + 审批页」导致周期过长。若强制并入 W1，须按 L1+W1 合计估时，发布与联调窗口会明显拉长。
+不替换 Warm-Flow 设计器。`approveForm` 只存 `meta_workflow`（按 `flow_code`），不进对象版本包；对象设计器草稿/发布/回滚范围不含审批绑定。对 `flow_definition` 仅回写 `form_path`。L1 布局组件已实施并复用于审批。主行 `waiting`/`finish` 时主表与关联子表一并锁写；一期审批内关联列表只读。
 
 | 期次 | 内容 |
 | --- | --- |
-| **L1** | **已实施**：共用拖拽布局设计器组件；对象设计器字段拖拽排序 +「布局」页签维护 `meta_view.layout_json`；业务表单/详情用统一渲染组件消费该 JSON；兼容二期已有 layout 结构；为 W1 approveForm.layout 预留 mode 扩展位 |
-| **W1** | `meta_workflow`；Warm-Flow 审批定义选 `apiCode` 完成绑定；approveForm 复用 L1 布局组件并标 mode（可从对象 layout 复制）；对象设计器「流程」页签只读/跳转编辑；Schema 补 `wf_*`；`workflowSubmit`；事件回写与删实例只改状态；`workflowGuard` 主表+子表锁；通用审批页按 layout 渲染（ref Label/MetaPicker、关联只读）；发布只写 `form_path`；字段权限与 mode 合并；ref 校验 |
-| **W2** | 待办/已办/抄送联调；办理时主表可填（含 ref）回写；bizExt；重提与撤销 |
-| **W3** | `variableFields` 与条件网关；可选通用 SpEL Bean |
+| **L1** | **已实施**：对象设计器字段排序 + 布局设计器；`layout_json`；运行时 `MetaFormLayout`；为审批 `fieldModes` 预留扩展 |
+| **W1** | **已实施**（2026-11-09）：`meta_workflow`（按 `flow_code`）；审批定义选 `apiCode`（忽略对象草稿态，apiCode 创建后不可改）；approveForm 复用 L1 组件；绑定保存/流程发布时写 `form_path`；Schema 补 `wf_*`（出计划、人工确认后执行）；失效字段配置告警 + 运行跳过；`workflowSubmit`；事件回写与删实例只改状态；`workflowGuard`；通用审批页 |
+| **W2** | 待办/已办/抄送联调；办理可填回写；bizExt；重提与撤销 |
+| **W3** | `variableFields` 与条件网关；可选 SpEL Bean |
 
 ## 4. 风险
 
-合成 `businessId` 与请假纯数字主键并存，监听器须先解析。同行仅一进行中实例。发布改绑定/布局不影响在途实例。子表锁依赖关联键识别完整。审批回写通道须校验待办归属。拖拽设计器与运行时渲染若分叉，会出现「设计器能摆、页面对不上」；L1 必须先打通对象表单闭环再挂审批。对象 layout 与审批 layout 复制后双份维护，改字段编码时两处都要过发布校验。条件变量是提交快照。
+合成 `businessId` 与请假纯数字主键并存。同行仅一进行中实例。审批 layout 与对象已发布字段可能短暂不一致：依赖「配置告警 + 运行跳过」，避免因对象删字段导致审批页整页失败，但审批人可能看不到仍留在 JSON 里的旧项。子表锁依赖最新已发布关联定义。审批回写须校验待办归属。条件变量是提交快照。`apiCode` 不可改绑意味着建错对象只能停用/重建流程定义，历史实例仍指向原 `businessId` 前缀。
 
 ## 5. 待 Tom 决策
 
-1. 审批定义侧选择 `apiCode` 时，若目标对象仅有已发布版本、无草稿：是自动 `ensureDraft` 再写 `meta_workflow`，还是要求用户先到对象设计器建草稿。  
-2. 一个 `flowCode` 更换绑定的 `apiCode`（改绑）时，在途实例是否一律禁止改绑，仅允许未发布定义修改。
+无。
