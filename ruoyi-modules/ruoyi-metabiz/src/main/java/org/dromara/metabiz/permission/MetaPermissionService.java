@@ -2,7 +2,6 @@ package org.dromara.metabiz.permission;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.lang.Dict;
-import lombok.RequiredArgsConstructor;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.metabiz.meta.domain.MetaFieldEntity;
@@ -18,7 +17,6 @@ import java.util.*;
  * 记录范围 none/self/dept（完整规则引擎不做）。
  */
 @Service
-@RequiredArgsConstructor
 public class MetaPermissionService {
 
     public void checkObject(String apiCode, String action) {
