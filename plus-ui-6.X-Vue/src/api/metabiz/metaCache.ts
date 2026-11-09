@@ -1,7 +1,7 @@
 import { getMeta } from './index';
 import type { MetaDef } from './types';
 
-/** 进程内已发布元数据缓存 + 同 apiCode inflight 去重，避免菜单切换并发打爆 /meta */
+/** 进程内已发布元数据缓存 + 同 apiCode inflight 去重 */
 const cache = new Map<string, MetaDef>();
 const inflight = new Map<string, Promise<MetaDef>>();
 
@@ -20,12 +20,13 @@ export function invalidateMetaCache(apiCode?: string) {
 }
 
 export async function getMetaCached(apiCode: string, force = false): Promise<MetaDef> {
-  if (!apiCode) {
-    throw new Error('apiCode required');
-  }
+  if (!apiCode) throw new Error('apiCode required');
   if (!force) {
     const hit = cache.get(apiCode);
-    if (hit) return hit;
+    // 二期布局缺失的旧缓存强制刷新一次
+    if (hit && hit.views && Object.keys(hit.views).length) return hit;
+    if (hit && !hit.views) cache.delete(apiCode);
+    else if (hit) return hit;
     const pending = inflight.get(apiCode);
     if (pending) return pending;
   } else {

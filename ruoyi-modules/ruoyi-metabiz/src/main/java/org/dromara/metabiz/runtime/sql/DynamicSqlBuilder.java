@@ -7,8 +7,14 @@ import org.dromara.metabiz.runtime.model.PublishedMeta;
 import java.util.*;
 public class DynamicSqlBuilder {
   public record BuiltQuery(String sql, String countSql, Map<String, Object> params) {}
+  @FunctionalInterface
+  public interface ScopeAppender { void accept(StringBuilder where, Map<String, Object> params); }
 
   public BuiltQuery buildSelect(PublishedMeta meta, MetaQueryRequest req) {
+    return buildSelect(meta, req, null);
+  }
+
+  public BuiltQuery buildSelect(PublishedMeta meta, MetaQueryRequest req, ScopeAppender scopeAppender) {
     Map<String, String> codeToCol = meta.fieldCodeToColumn();
     String table = SqlIdentifiers.quote(meta.getObject().getTableName());
     String pk = SqlIdentifiers.quote(meta.getObject().getPkColumn());
@@ -18,9 +24,21 @@ public class DynamicSqlBuilder {
       selectCols.add(SqlIdentifiers.quote(f.getColumnName()) + " AS " + SqlIdentifiers.quote(f.getFieldCode()));
     }
     if (selectCols.isEmpty()) throw new ServiceException("对象无物理字段可查询");
+    // 审计列供记录范围校验（不在字段元数据中也要可读）
+    Set<String> selected = new HashSet<>();
+    for (MetaFieldEntity f : meta.getFields()) {
+      if (f.getFieldCode() != null) selected.add(f.getFieldCode());
+    }
+    if (!selected.contains("createBy")) {
+      selectCols.add(SqlIdentifiers.quote("create_by") + " AS " + SqlIdentifiers.quote("createBy"));
+    }
+    if (!selected.contains("createDept")) {
+      selectCols.add(SqlIdentifiers.quote("create_dept") + " AS " + SqlIdentifiers.quote("createDept"));
+    }
     StringBuilder where = new StringBuilder(" WHERE 1=1 ");
     Map<String, Object> params = new HashMap<>();
     appendLogicDelete(meta, where, params);
+    if (scopeAppender != null) scopeAppender.accept(where, params);
     int idx = 0;
     if (req.getFilters() != null) {
       for (MetaQueryRequest.Filter filter : req.getFilters()) {

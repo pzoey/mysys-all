@@ -1,6 +1,6 @@
 <template>
   <div class="meta-picker">
-    <el-input v-model="display" readonly :placeholder="placeholder || '请选择'" @click="open">
+    <el-input v-model="display" readonly :placeholder="placeholder || '请选择'" :disabled="disabled" @click="!disabled && open()">
       <template #append>
         <el-button icon="Search" @click="open" />
         <el-button icon="Close" @click="clear" />
@@ -36,6 +36,7 @@ const props = defineProps<{
   labelField?: string;
   placeholder?: string;
   title?: string;
+  disabled?: boolean;
 }>();
 const emit = defineEmits<{ (e: 'update:modelValue', v: any): void; (e: 'change', row: any): void }>();
 const visible = ref(false);

@@ -27,6 +27,7 @@ public class MetaRuntimeService {
   private final MetaPermissionService permissionService;
   private final MetaHandlerRegistry handlerRegistry;
   private final NamedParameterJdbcTemplate jdbc;
+  private final MetaRefEnricher refEnricher;
   private final DynamicSqlBuilder sqlBuilder = new DynamicSqlBuilder();
 
   public PublishedMeta meta(String apiCode) {
@@ -38,11 +39,13 @@ public class MetaRuntimeService {
     permissionService.checkObject(apiCode, "list");
     PublishedMeta meta = definitionService.requirePublished(apiCode);
     if (req == null) req = new MetaQueryRequest();
-    var built = sqlBuilder.buildSelect(meta, req);
+    var built = sqlBuilder.buildSelect(meta, req, (where, params) -> permissionService.appendRecordScope(meta, where, params));
     Long total = jdbc.queryForObject(built.countSql(), built.params(), Long.class);
     List<Map<String, Object>> rows = jdbc.queryForList(built.sql(), built.params());
+    refEnricher.enrich(meta, rows);
     for (Map<String, Object> row : rows) {
       enrich(meta, row);
+      stripHiddenFields(meta, row);
     }
     return PageResult.build(rows, total == null ? 0 : total);
   }
@@ -52,7 +55,11 @@ public class MetaRuntimeService {
     PublishedMeta meta = definitionService.requirePublished(apiCode);
     Map<String, Object> row = loadById(meta, id);
     if (row == null) throw new ServiceException("记录不存在");
+    // 记录范围：无权限则当不存在
+    if (!permissionService.canAccessRecord(meta, row)) throw new ServiceException("记录不存在");
     enrich(meta, row);
+    refEnricher.enrich(meta, List.of(row));
+    stripHiddenFields(meta, row);
     return row;
   }
 
@@ -61,6 +68,7 @@ public class MetaRuntimeService {
     permissionService.checkObject(apiCode, "add");
     PublishedMeta meta = definitionService.requirePublished(apiCode);
     Map<String, Object> data = new LinkedHashMap<>(body == null ? Map.of() : body);
+    filterEditable(meta, data);
     applyDefaults(meta, data, true);
     invokeRecordBefore(meta, data, true);
     invokeFieldBefore(meta, data, true);
@@ -77,6 +85,7 @@ public class MetaRuntimeService {
     permissionService.checkObject(apiCode, "edit");
     PublishedMeta meta = definitionService.requirePublished(apiCode);
     Map<String, Object> data = new LinkedHashMap<>(body == null ? Map.of() : body);
+    filterEditable(meta, data);
     Object id = data.get(pkFieldCode(meta));
     if (id == null) throw new ServiceException("缺少主键");
     if (loadById(meta, id) == null) throw new ServiceException("记录不存在");
@@ -256,6 +265,31 @@ public class MetaRuntimeService {
     if (!cols.contains(SqlIdentifiers.quote("create_by"))) { cols.add(SqlIdentifiers.quote("create_by")); vals.add(":create_by"); params.put("create_by", uid); }
     if (!cols.contains(SqlIdentifiers.quote("create_dept"))) { cols.add(SqlIdentifiers.quote("create_dept")); vals.add(":create_dept"); params.put("create_dept", dept); }
     if (!cols.contains(SqlIdentifiers.quote("create_time"))) { cols.add(SqlIdentifiers.quote("create_time")); vals.add("NOW()"); }
+  }
+
+
+  private void filterEditable(PublishedMeta meta, Map<String, Object> data) {
+    List<String> drop = new ArrayList<>();
+    String pk = pkFieldCode(meta);
+    for (String k : data.keySet()) {
+      if (k.equals(pk)) continue;
+      if (meta.fieldByCode(k) != null && !permissionService.canEditField(meta, k)) drop.add(k);
+    }
+    drop.forEach(data::remove);
+  }
+
+  private void stripHiddenFields(PublishedMeta meta, Map<String, Object> row) {
+    if (row == null) return;
+    List<String> hide = new ArrayList<>();
+    for (String key : new ArrayList<>(row.keySet())) {
+      if (key.endsWith("Label")) continue;
+      if ("createBy".equals(key) || "createDept".equals(key)) continue;
+      if (!permissionService.canViewField(meta, key) && meta.fieldByCode(key) != null) hide.add(key);
+    }
+    for (String h : hide) {
+      row.remove(h);
+      row.remove(h + "Label");
+    }
   }
 
   private String toCamel(String col) {

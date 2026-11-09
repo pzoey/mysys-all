@@ -22,7 +22,17 @@
       </template>
       <el-table v-loading="loading" border :data="rows" @selection-change="onSel">
         <el-table-column type="selection" width="50" align="center" />
-        <el-table-column v-for="f in listFields" :key="f.fieldCode" :prop="f.fieldCode" :label="f.fieldLabel" min-width="120" show-overflow-tooltip />
+        <el-table-column v-for="f in listFields" :key="f.fieldCode" :label="f.fieldLabel" min-width="120" show-overflow-tooltip>
+          <template #default="{ row }">
+            <template v-if="f.widget === 'metaPicker'">
+              {{ row[f.fieldCode + 'Label'] || row[f.fieldCode] || '-' }}
+            </template>
+            <template v-else-if="f.fieldCode === 'coverOssId' && row.coverOssId">
+              <MetaCoverThumb :oss-id="row.coverOssId" />
+            </template>
+            <template v-else>{{ row[f.fieldCode] ?? '-' }}</template>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="{ row }">
             <el-button v-hasPermi="[perm('edit')]" link type="primary" icon="Edit" @click="formHost?.openEdit(row[meta!.pkField])" />
@@ -41,6 +51,7 @@ import { getMetaCached } from '@/api/metabiz/metaCache';
 import type { MetaDef, MetaField } from '@/api/metabiz/types';
 import MetaFormHost from './MetaFormHost.vue';
 import MetaPicker from './MetaPicker.vue';
+import MetaCoverThumb from './MetaCoverThumb.vue';
 
 const props = defineProps<{ apiCode: string }>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -56,14 +67,18 @@ const query = reactive<Record<string, any>>({});
 const ids = ref<Array<string | number>>([]);
 const formHost = ref<InstanceType<typeof MetaFormHost>>();
 
-/** 防止路由/query 抖动导致的过期 boot 覆盖新结果 */
 let bootSeq = 0;
-/** 同一 apiCode 正在 boot 时复用，避免并行打两次 */
 let bootInflight: Promise<void> | null = null;
 let bootInflightCode = '';
 
 const searchFields = computed(() => (meta.value?.fields || []).filter((f) => f.searchable));
-const listFields = computed(() => (meta.value?.fields || []).filter((f) => f.listShow));
+const listFields = computed(() => {
+  const cols = meta.value?.views?.list?.layout?.columns || meta.value?.views?.defaultList?.layout?.columns;
+  const all = (meta.value?.fields || []).filter((f) => f.listShow);
+  if (!cols?.length) return all;
+  const map = Object.fromEntries(all.map((f) => [f.fieldCode, f]));
+  return cols.map((c) => map[c]).filter(Boolean) as MetaField[];
+});
 const perm = (a: string) => `metabiz:${props.apiCode}:${a}`;
 
 const optionsOf = (f: MetaField) => {
@@ -137,11 +152,8 @@ const boot = async (apiCode: string, opts?: { resetQuery?: boolean }) => {
     total.value = 0;
     return;
   }
-  // 元数据已就绪：不重打 meta；列表空则补 query（标签切回恢复）
   if (meta.value?.apiCode === apiCode) {
-    if (rows.value.length === 0) {
-      await ensureList();
-    }
+    if (rows.value.length === 0) await ensureList();
     return;
   }
   if (bootInflight && bootInflightCode === apiCode) {
@@ -174,7 +186,6 @@ const boot = async (apiCode: string, opts?: { resetQuery?: boolean }) => {
   await run;
 };
 
-// apiCode 变化（同页内切换对象）时 boot；immediate 覆盖首屏
 watch(
   () => props.apiCode,
   (code, prev) => {
@@ -184,7 +195,6 @@ watch(
   { immediate: true }
 );
 
-// keep-alive 切回：不强制重打 meta；若状态被冲掉则恢复
 onActivated(() => {
   if (!props.apiCode) return;
   if (meta.value?.apiCode === props.apiCode) {

@@ -13,5 +13,6 @@ public class MetaObjectEntity extends BaseEntity {
   private String apiCode; private String objectName; private String tableName; private String pkColumn;
   private String logicDeleteColumn; private String logicDeleteValue; private String logicNotDeleteValue;
   private String status; private Long publishedVersionId; private Long draftVersionId;
-  private String recordHandlers; private String remark; @TableLogic private String delFlag;
+  private String recordHandlers;
+  private String recordScope; private String remark; @TableLogic private String delFlag;
 }
