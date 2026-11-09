@@ -124,16 +124,24 @@ const handleDelete = async (row?: any) => {
   await getList();
 };
 
-const boot = async (apiCode: string) => {
+const ensureList = async () => {
+  if (!props.apiCode || !meta.value) return;
+  if (loading.value || booting.value) return;
+  await getList();
+};
+
+const boot = async (apiCode: string, opts?: { resetQuery?: boolean }) => {
   if (!apiCode) {
     meta.value = undefined;
     rows.value = [];
     total.value = 0;
     return;
   }
-  // 已是当前对象且有 meta：仅刷新列表（例如 keep-alive 返回时不重复拉 meta）
-  if (meta.value?.apiCode === apiCode && bootInflightCode !== apiCode) {
-    // 首次 immediate 不会走这里；同 code 重复 watch 触发时跳过整页重载
+  // 元数据已就绪：不重打 meta；列表空则补 query（标签切回恢复）
+  if (meta.value?.apiCode === apiCode) {
+    if (rows.value.length === 0) {
+      await ensureList();
+    }
     return;
   }
   if (bootInflight && bootInflightCode === apiCode) {
@@ -145,9 +153,11 @@ const boot = async (apiCode: string) => {
   booting.value = true;
   const run = (async () => {
     try {
-      Object.keys(query).forEach((k) => delete query[k]);
-      pageNum.value = 1;
-      ids.value = [];
+      if (opts?.resetQuery !== false) {
+        Object.keys(query).forEach((k) => delete query[k]);
+        pageNum.value = 1;
+        ids.value = [];
+      }
       const def = await getMetaCached(apiCode);
       if (seq !== bootSeq) return;
       meta.value = def;
@@ -164,13 +174,23 @@ const boot = async (apiCode: string) => {
   await run;
 };
 
-// 只在 apiCode 变化时拉数；immediate 覆盖首屏。不用 onMounted 双挂。
+// apiCode 变化（同页内切换对象）时 boot；immediate 覆盖首屏
 watch(
   () => props.apiCode,
   (code, prev) => {
     if (code === prev) return;
-    boot(code || '');
+    boot(code || '', { resetQuery: true });
   },
   { immediate: true }
 );
+
+// keep-alive 切回：不强制重打 meta；若状态被冲掉则恢复
+onActivated(() => {
+  if (!props.apiCode) return;
+  if (meta.value?.apiCode === props.apiCode) {
+    if (rows.value.length === 0) ensureList();
+    return;
+  }
+  boot(props.apiCode, { resetQuery: false });
+});
 </script>
