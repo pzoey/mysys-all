@@ -36,13 +36,16 @@
   </div>
 </template>
 <script setup lang="ts">
-import { delMetaRow, getMeta, queryMeta } from '@/api/metabiz';
+import { delMetaRow, queryMeta } from '@/api/metabiz';
+import { getMetaCached } from '@/api/metabiz/metaCache';
 import type { MetaDef, MetaField } from '@/api/metabiz/types';
 import MetaFormHost from './MetaFormHost.vue';
 import MetaPicker from './MetaPicker.vue';
+
 const props = defineProps<{ apiCode: string }>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const booting = ref(true);
+
+const booting = ref(false);
 const loading = ref(false);
 const meta = ref<MetaDef>();
 const rows = ref<any[]>([]);
@@ -52,13 +55,31 @@ const pageSize = ref(10);
 const query = reactive<Record<string, any>>({});
 const ids = ref<Array<string | number>>([]);
 const formHost = ref<InstanceType<typeof MetaFormHost>>();
+
+/** 防止路由/query 抖动导致的过期 boot 覆盖新结果 */
+let bootSeq = 0;
+/** 同一 apiCode 正在 boot 时复用，避免并行打两次 */
+let bootInflight: Promise<void> | null = null;
+let bootInflightCode = '';
+
 const searchFields = computed(() => (meta.value?.fields || []).filter((f) => f.searchable));
 const listFields = computed(() => (meta.value?.fields || []).filter((f) => f.listShow));
 const perm = (a: string) => `metabiz:${props.apiCode}:${a}`;
+
 const optionsOf = (f: MetaField) => {
-  try { return (f.extJson ? JSON.parse(f.extJson) : {}).options || [{ l: '正常', v: '0' }, { l: '停用', v: '1' }]; }
-  catch { return [{ l: '正常', v: '0' }, { l: '停用', v: '1' }]; }
+  try {
+    return (f.extJson ? JSON.parse(f.extJson) : {}).options || [
+      { l: '正常', v: '0' },
+      { l: '停用', v: '1' }
+    ];
+  } catch {
+    return [
+      { l: '正常', v: '0' },
+      { l: '停用', v: '1' }
+    ];
+  }
 };
+
 const buildFilters = () =>
   Object.entries(query)
     .filter(([, v]) => v !== undefined && v !== null && String(v) !== '')
@@ -67,20 +88,34 @@ const buildFilters = () =>
       const op = f?.widget === 'metaPicker' || f?.widget === 'radio' ? 'eq' : 'like';
       return { field, op, value };
     });
+
 const getList = async () => {
-  if (!meta.value) return;
+  if (!meta.value || !props.apiCode) return;
   loading.value = true;
   try {
-    const res = await queryMeta(props.apiCode, { filters: buildFilters(), pageNum: pageNum.value, pageSize: pageSize.value });
+    const res = await queryMeta(props.apiCode, {
+      filters: buildFilters(),
+      pageNum: pageNum.value,
+      pageSize: pageSize.value
+    });
     rows.value = res.data.rows || [];
     total.value = res.data.total || 0;
   } finally {
     loading.value = false;
   }
 };
-const handleQuery = () => { pageNum.value = 1; getList(); };
-const resetQuery = () => { Object.keys(query).forEach((k) => delete query[k]); handleQuery(); };
-const onSel = (sel: any[]) => { ids.value = sel.map((r) => r[meta.value!.pkField]); };
+
+const handleQuery = () => {
+  pageNum.value = 1;
+  getList();
+};
+const resetQuery = () => {
+  Object.keys(query).forEach((k) => delete query[k]);
+  handleQuery();
+};
+const onSel = (sel: any[]) => {
+  ids.value = sel.map((r) => r[meta.value!.pkField]);
+};
 const handleDelete = async (row?: any) => {
   const delIds = row ? [row[meta.value!.pkField]] : ids.value;
   await proxy?.$modal.confirm('确认删除？');
@@ -88,15 +123,54 @@ const handleDelete = async (row?: any) => {
   proxy?.$modal.msgSuccess('删除成功');
   await getList();
 };
-const boot = async () => {
-  booting.value = true;
-  try {
-    const res = await getMeta(props.apiCode);
-    meta.value = res.data;
-    await getList();
-  } finally {
-    booting.value = false;
+
+const boot = async (apiCode: string) => {
+  if (!apiCode) {
+    meta.value = undefined;
+    rows.value = [];
+    total.value = 0;
+    return;
   }
+  // 已是当前对象且有 meta：仅刷新列表（例如 keep-alive 返回时不重复拉 meta）
+  if (meta.value?.apiCode === apiCode && bootInflightCode !== apiCode) {
+    // 首次 immediate 不会走这里；同 code 重复 watch 触发时跳过整页重载
+    return;
+  }
+  if (bootInflight && bootInflightCode === apiCode) {
+    await bootInflight;
+    return;
+  }
+  const seq = ++bootSeq;
+  bootInflightCode = apiCode;
+  booting.value = true;
+  const run = (async () => {
+    try {
+      Object.keys(query).forEach((k) => delete query[k]);
+      pageNum.value = 1;
+      ids.value = [];
+      const def = await getMetaCached(apiCode);
+      if (seq !== bootSeq) return;
+      meta.value = def;
+      await getList();
+    } finally {
+      if (seq === bootSeq) booting.value = false;
+      if (bootInflightCode === apiCode) {
+        bootInflight = null;
+        bootInflightCode = '';
+      }
+    }
+  })();
+  bootInflight = run;
+  await run;
 };
-watch(() => props.apiCode, boot, { immediate: true });
+
+// 只在 apiCode 变化时拉数；immediate 覆盖首屏。不用 onMounted 双挂。
+watch(
+  () => props.apiCode,
+  (code, prev) => {
+    if (code === prev) return;
+    boot(code || '');
+  },
+  { immediate: true }
+);
 </script>

@@ -27,7 +27,8 @@
   </div>
 </template>
 <script setup lang="ts">
-import { getMeta, getMetaRow, queryMeta } from '@/api/metabiz';
+import { getMetaRow, queryMeta } from '@/api/metabiz';
+import { getMetaCached } from '@/api/metabiz/metaCache';
 import type { MetaDef, MetaField } from '@/api/metabiz/types';
 const props = defineProps<{
   modelValue?: string | number | null;
@@ -52,8 +53,7 @@ const labelKey = computed(() => props.labelField || meta.value?.fields?.find((f)
 
 const open = async () => {
   if (!meta.value) {
-    const res = await getMeta(props.apiCode);
-    meta.value = res.data;
+    meta.value = await getMetaCached(props.apiCode);
   }
   visible.value = true;
   await load();
@@ -62,7 +62,7 @@ const load = async () => {
   const filters = Object.entries(search)
     .filter(([, v]) => v !== undefined && v !== null && String(v) !== '')
     .map(([field, value]) => ({ field, op: 'like', value }));
-  const res = await queryMeta(props.apiCode, { filters, pageNum: pageNum.value, pageSize: pageSize.value });
+  const res = await queryMeta(props.apiCode, { filters, pageNum: pageNum.value, pageSize: pageSize.value }); // repeatSubmit already off
   rows.value = res.data.rows || [];
   total.value = res.data.total || 0;
 };
