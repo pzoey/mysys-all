@@ -22,6 +22,7 @@ public class MetaLifecycleService {
   private final MetaActionMapper actionMapper;
   private final MetaViewMapper viewMapper;
   private final MetaDefinitionService definitionService;
+  private final MetaPublishValidator publishValidator;
 
   public List<MetaObjectVersionEntity> history(String apiCode) {
     MetaObjectEntity obj = definitionService.requireObject(apiCode);
@@ -50,6 +51,16 @@ public class MetaLifecycleService {
     if (obj.getDraftVersionId() == null) throw new ServiceException("无草稿可发布");
     MetaObjectVersionEntity draft = versionMapper.selectById(obj.getDraftVersionId());
     if (draft == null || !"draft".equals(draft.getPublishStatus())) throw new ServiceException("草稿状态异常");
+    // 发布校验
+    org.dromara.metabiz.meta.model.MetaDraftBundle bundle = new org.dromara.metabiz.meta.model.MetaDraftBundle();
+    bundle.setObject(obj);
+    bundle.setVersion(draft);
+    bundle.setFields(fieldMapper.selectList(Wrappers.<MetaFieldEntity>lambdaQuery().eq(MetaFieldEntity::getVersionId, draft.getVersionId())));
+    bundle.setRelations(relationMapper.selectList(Wrappers.<MetaRelationEntity>lambdaQuery().eq(MetaRelationEntity::getVersionId, draft.getVersionId())));
+    bundle.setActions(actionMapper.selectList(Wrappers.<MetaActionEntity>lambdaQuery().eq(MetaActionEntity::getVersionId, draft.getVersionId())));
+    bundle.setViews(viewMapper.selectList(Wrappers.<MetaViewEntity>lambdaQuery().eq(MetaViewEntity::getVersionId, draft.getVersionId())));
+    var check = publishValidator.validate(bundle);
+    if (!check.ok()) throw new ServiceException("发布校验失败: " + String.join("; ", check.getErrors()));
     if (obj.getPublishedVersionId() != null) {
       MetaObjectVersionEntity old = versionMapper.selectById(obj.getPublishedVersionId());
       if (old != null) {
