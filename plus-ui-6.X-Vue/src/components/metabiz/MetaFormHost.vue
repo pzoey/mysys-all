@@ -1,19 +1,25 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="title"
+    :title="dialogTitle"
     width="760px"
     append-to-body
     destroy-on-close
     :close-on-click-modal="false"
     @closed="emit('closed')"
   >
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <MetaFormLayout :meta="meta" :form="form" :pk-value="form[meta.pkField]" />
+    <el-form ref="formRef" :model="form" :rules="isReadonly ? {} : rules" label-width="100px">
+      <MetaFormLayout
+        :meta="meta"
+        :form="form"
+        :pk-value="form[meta.pkField]"
+        :view-type="mode === 'detail' ? 'detail' : 'form'"
+        :readonly="isReadonly"
+      />
     </el-form>
     <template #footer>
-      <el-button type="primary" @click="submit">确 定</el-button>
-      <el-button @click="visible = false">取 消</el-button>
+      <el-button v-if="!isReadonly" type="primary" @click="submit">确 定</el-button>
+      <el-button @click="visible = false">{{ isReadonly ? '关 闭' : '取 消' }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -26,8 +32,17 @@ const props = defineProps<{ meta: MetaDef; title?: string }>();
 const emit = defineEmits<{ (e: 'success'): void; (e: 'closed'): void }>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const visible = ref(false);
+const mode = ref<'create' | 'edit' | 'detail'>('create');
 const formRef = ref<ElFormInstance>();
 const form = ref<Record<string, any>>({});
+
+const isReadonly = computed(() => mode.value === 'detail');
+const dialogTitle = computed(() => {
+  const base = props.title || props.meta.objectName || '';
+  if (mode.value === 'detail') return `${base}详情`;
+  if (mode.value === 'edit') return `编辑${base}`;
+  return `新增${base}`;
+});
 
 const formFields = computed(() => (props.meta.fields || []).filter((f) => f.formShow));
 const rules = computed(() => {
@@ -41,6 +56,7 @@ const rules = computed(() => {
 });
 
 const openCreate = () => {
+  mode.value = 'create';
   const init: Record<string, any> = {};
   for (const f of formFields.value) if (f.defaultValue != null) init[f.fieldCode] = f.defaultValue;
   form.value = init;
@@ -48,6 +64,15 @@ const openCreate = () => {
 };
 
 const openEdit = async (id: string | number) => {
+  mode.value = 'edit';
+  const res = await getMetaRow(props.meta.apiCode, id);
+  form.value = { ...(res.data || {}) };
+  if (Array.isArray(form.value.imageOssIds)) form.value.imageOssIds = form.value.imageOssIds.join(',');
+  visible.value = true;
+};
+
+const openDetail = async (id: string | number) => {
+  mode.value = 'detail';
   const res = await getMetaRow(props.meta.apiCode, id);
   form.value = { ...(res.data || {}) };
   if (Array.isArray(form.value.imageOssIds)) form.value.imageOssIds = form.value.imageOssIds.join(',');
@@ -55,6 +80,7 @@ const openEdit = async (id: string | number) => {
 };
 
 const submit = () => {
+  if (isReadonly.value) return;
   formRef.value?.validate(async (ok: boolean) => {
     if (!ok) return;
     const payload = { ...form.value };
@@ -64,7 +90,6 @@ const submit = () => {
         .map((s: string) => s.trim())
         .filter(Boolean);
     }
-    // 只读字段不提交（后端也会裁剪）
     for (const f of props.meta.fields || []) {
       if (f.readonly && f.fieldCode !== props.meta.pkField) delete payload[f.fieldCode];
     }
@@ -77,5 +102,5 @@ const submit = () => {
   });
 };
 
-defineExpose({ openCreate, openEdit });
+defineExpose({ openCreate, openEdit, openDetail });
 </script>

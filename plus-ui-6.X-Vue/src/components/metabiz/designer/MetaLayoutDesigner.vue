@@ -1,6 +1,36 @@
 <template>
   <div class="meta-layout-designer" :class="{ 'is-disabled': disabled }">
-    <el-row :gutter="12">
+    <!-- list 列布局 -->
+    <div v-if="isListMode">
+      <el-alert class="mb-3" type="info" :closable="false" title="列表布局：点选字段组成表格列；上下调整顺序。" />
+      <el-row :gutter="12">
+        <el-col :span="8">
+          <el-card shadow="hover">
+            <template #header>可用字段</template>
+            <div v-for="f in unusedListFields" :key="f.fieldCode" class="palette-item">
+              <span>{{ f.fieldLabel || f.fieldCode }}</span>
+              <el-tag size="small" type="info">{{ f.fieldCode }}</el-tag>
+              <el-button link type="primary" :disabled="disabled" @click="addListColumn(f.fieldCode)">添加</el-button>
+            </div>
+            <el-empty v-if="!unusedListFields.length" description="字段均已加入列" :image-size="48" />
+          </el-card>
+        </el-col>
+        <el-col :span="16">
+          <el-card shadow="hover">
+            <template #header>已选列</template>
+            <div v-for="(code, index) in layout.columns || []" :key="code + '-' + index" class="palette-item">
+              <span>{{ labelOf(code) }}</span>
+              <el-tag size="small">{{ code }}</el-tag>
+              <el-button link :disabled="disabled || index === 0" @click="moveListColumn(index, -1)">上移</el-button>
+              <el-button link :disabled="disabled || index === (layout.columns || []).length - 1" @click="moveListColumn(index, 1)">下移</el-button>
+              <el-button link type="danger" :disabled="disabled" @click="removeListColumn(index)">移除</el-button>
+            </div>
+            <el-empty v-if="!(layout.columns || []).length" description="点击左侧字段添加列" />
+          </el-card>
+        </el-col>
+      </el-row>
+    </div>
+    <el-row v-else :gutter="12">
       <el-col :span="6">
         <el-card shadow="hover" class="palette-card">
           <template #header>字段库</template>
@@ -159,13 +189,15 @@ const props = withDefaults(
     relations?: RelLite[];
     disabled?: boolean;
     enableMode?: boolean;
+    /** form/detail 用 blocks；list 用 columns */
+    viewType?: 'form' | 'detail' | 'list' | string;
   }>(),
-  { fields: () => [], relations: () => [], disabled: false, enableMode: false }
+  { fields: () => [], relations: () => [], disabled: false, enableMode: false, viewType: 'form' }
 );
 const emit = defineEmits<{ (e: 'update:modelValue', v: MetaLayout): void }>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const layout = reactive<MetaLayout>({ version: 1, blocks: [] });
+const layout = reactive<MetaLayout>({ version: 1, blocks: [], columns: [] });
 const activeTabs = reactive<Record<number, string>>({});
 const selection = ref<{ kind: 'block' | 'group'; bi: number; ti?: number; gi?: number } | null>(null);
 
@@ -174,9 +206,10 @@ const ensureKey = (obj: any, prefix: string, i: number) => {
 };
 
 const syncFromProps = () => {
-  const src = props.modelValue && typeof props.modelValue === 'object' ? JSON.parse(JSON.stringify(props.modelValue)) : { version: 1, blocks: [] };
+  const src = props.modelValue && typeof props.modelValue === 'object' ? JSON.parse(JSON.stringify(props.modelValue)) : { version: 1, blocks: [], columns: [] };
   layout.version = src.version || 1;
   layout.blocks = Array.isArray(src.blocks) ? src.blocks : [];
+  layout.columns = Array.isArray(src.columns) ? src.columns : [];
   (layout.blocks || []).forEach((b, i) => ensureKey(b, 'b', i));
 };
 watch(() => props.modelValue, syncFromProps, { immediate: true, deep: true });
@@ -184,6 +217,10 @@ watch(() => props.modelValue, syncFromProps, { immediate: true, deep: true });
 const emitLayout = () => {
   const clean = JSON.parse(JSON.stringify(layout)) as MetaLayout;
   (clean.blocks || []).forEach((b: any) => delete b.__key);
+  if (props.viewType === 'list') {
+    clean.columns = Array.isArray(layout.columns) ? [...layout.columns] : [];
+    delete (clean as any).blocks;
+  }
   emit('update:modelValue', clean);
 };
 
@@ -214,6 +251,30 @@ const cloneRelationBlock = (r: RelLite): MetaLayoutBlock => ({
   localField: r.localField,
   inlineEdit: true
 });
+
+
+const isListMode = computed(() => props.viewType === 'list');
+const unusedListFields = computed(() => (props.fields || []).filter((f) => !(layout.columns || []).includes(f.fieldCode)));
+const addListColumn = (code: string) => {
+  if (!code || (layout.columns || []).includes(code)) return;
+  layout.columns = [...(layout.columns || []), code];
+  emitLayout();
+};
+const removeListColumn = async (idx: number) => {
+  await proxy?.$modal.confirm('确认移除该列？');
+  layout.columns?.splice(idx, 1);
+  emitLayout();
+};
+const moveListColumn = (idx: number, dir: -1 | 1) => {
+  const cols = layout.columns || [];
+  const j = idx + dir;
+  if (j < 0 || j >= cols.length) return;
+  const tmp = cols[idx];
+  cols[idx] = cols[j];
+  cols[j] = tmp;
+  layout.columns = [...cols];
+  emitLayout();
+};
 
 const addBlock = (type: 'tabs' | 'form') => {
   const n = (layout.blocks?.length || 0) + 1;

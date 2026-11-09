@@ -9,6 +9,7 @@ import org.dromara.metabiz.meta.model.MetaPublishResult;
 import org.dromara.metabiz.runtime.sql.SqlIdentifiers;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -65,11 +66,45 @@ public class MetaPublishValidator {
         if (!blank(rel.getRelationCode())) relationCodes.add(rel.getRelationCode());
       }
     }
+
     if (bundle.getViews() != null) {
+      Map<String, Integer> defaultCount = new HashMap<>();
+      Set<String> viewCodes = new HashSet<>();
       for (MetaViewEntity v : bundle.getViews()) {
         validateLayout(v, codes, relationCodes, r);
+        if (v.getViewCode() != null) viewCodes.add(v.getViewCode());
+        if (v.getViewType() != null && "1".equals(v.getIsDefault())) {
+          defaultCount.merge(v.getViewType(), 1, Integer::sum);
+        }
+      }
+      for (Map.Entry<String, Integer> e : defaultCount.entrySet()) {
+        if (e.getValue() > 1) {
+          r.getErrors().add("view_type=" + e.getKey() + " 存在多个默认布局(is_default)");
+        }
+      }
+      // 建议 list/form/detail 各有默认；缺 detail 仅警告
+      for (String t : List.of("list", "form")) {
+        boolean has = bundle.getViews().stream().anyMatch(v -> t.equals(v.getViewType()) && "1".equals(v.getIsDefault()));
+        if (!has && bundle.getViews().stream().anyMatch(v -> t.equals(v.getViewType()))) {
+          r.getWarnings().add("view_type=" + t + " 未标记默认布局，运行时将回退旧别名");
+        }
+      }
+      if (bundle.getViewAssigns() != null) {
+        Set<String> uniq = new HashSet<>();
+        for (var a : bundle.getViewAssigns()) {
+          if (a.getRoleId() == null || a.getViewType() == null || a.getViewCode() == null) {
+            r.getErrors().add("视图分配缺少 roleId/viewType/viewCode");
+            continue;
+          }
+          String key = a.getRoleId() + "|" + a.getViewType();
+          if (!uniq.add(key)) r.getErrors().add("同一角色同一 view_type 只能分配一个视图: " + key);
+          if (!viewCodes.contains(a.getViewCode())) {
+            r.getErrors().add("视图分配引用不存在的 viewCode: " + a.getViewCode());
+          }
+        }
       }
     }
+
     return r;
   }
 
@@ -84,9 +119,18 @@ public class MetaPublishValidator {
       return;
     }
     if (!(root instanceof Map<?, ?> map)) return;
+    String tip = "视图[" + v.getViewCode() + "]";
+    Object columns = map.get("columns");
+    if (columns instanceof List<?> cols) {
+      for (Object c : cols) {
+        String code = String.valueOf(c);
+        if (!fieldCodes.contains(code)) {
+          r.getErrors().add(tip + " 列表列引用了不存在的字段: " + code);
+        }
+      }
+    }
     Object blocks = map.get("blocks");
     if (!(blocks instanceof List<?> list)) return;
-    String tip = "视图[" + v.getViewCode() + "]";
     for (Object b : list) {
       if (!(b instanceof Map<?, ?> block)) continue;
       Object type = block.get("type");

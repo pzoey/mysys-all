@@ -12,4 +12,5 @@ public class MetaDraftBundle {
   private List<MetaRelationEntity> relations = new ArrayList<>();
   private List<MetaActionEntity> actions = new ArrayList<>();
   private List<MetaViewEntity> views = new ArrayList<>();
+  private List<MetaViewAssignEntity> viewAssigns = new ArrayList<>();
 }

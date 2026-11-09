@@ -42,6 +42,7 @@
         </el-table-column>
         <el-table-column label="操作" :width="opsWidth" align="center" fixed="right">
           <template #default="{ row }">
+            <el-button v-hasPermi="[perm('query')]" link type="primary" icon="View" @click="formHost?.openDetail(row[meta!.pkField])">详情</el-button>
             <el-button v-hasPermi="[perm('edit')]" link type="primary" icon="Edit" @click="formHost?.openEdit(row[meta!.pkField])" />
             <el-button
               v-for="a in workflowActions"
@@ -100,7 +101,7 @@ const perm = (a: string) => `metabiz:${props.apiCode}:${a}`;
 const workflowActions = computed(() =>
   (meta.value?.actions || []).filter((a) => a.handlerKey === 'workflowSubmit')
 );
-const opsWidth = computed(() => 140 + Math.min(workflowActions.value.length, 3) * 72);
+const opsWidth = computed(() => 200 + Math.min(workflowActions.value.length, 3) * 72);
 
 const runAction = async (a: any, row: any) => {
   if (!meta.value) return;

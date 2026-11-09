@@ -122,4 +122,22 @@ public class MetaPermissionService {
             params.put("_scope_dept", Optional.ofNullable(LoginHelper.getDeptId()).orElse(-1L));
         }
     }
+
+    /** 当前用户角色 ID，升序；供视图分配解析使用。 */
+    public List<Long> currentRoleIdsSorted() {
+        Set<Long> ids = new TreeSet<>();
+        try {
+            LoginUser user = LoginHelper.getLoginUser();
+            if (user == null) return List.of();
+            if (user.getRoles() != null) {
+                for (RoleDTO r : user.getRoles()) {
+                    if (r.getRoleId() != null) ids.add(r.getRoleId());
+                }
+            }
+            if (user.getRoleId() != null) ids.add(user.getRoleId());
+        } catch (Exception ignored) {
+        }
+        return new ArrayList<>(ids);
+    }
+
 }

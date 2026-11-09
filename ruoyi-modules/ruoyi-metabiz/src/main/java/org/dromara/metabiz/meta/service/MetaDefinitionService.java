@@ -23,6 +23,7 @@ public class MetaDefinitionService {
   private final MetaRelationMapper relationMapper;
   private final MetaActionMapper actionMapper;
   private final MetaViewMapper viewMapper;
+  private final MetaViewAssignMapper viewAssignMapper;
   private final ConcurrentHashMap<String, PublishedMeta> local = new ConcurrentHashMap<>();
 
   public PublishedMeta requirePublished(String apiCode) {
@@ -73,6 +74,8 @@ public class MetaDefinitionService {
       .eq(MetaActionEntity::getVersionId, ver.getVersionId()).orderByAsc(MetaActionEntity::getOrderNum)));
     meta.setViews(viewMapper.selectList(Wrappers.<MetaViewEntity>lambdaQuery()
       .eq(MetaViewEntity::getVersionId, ver.getVersionId())));
+    meta.setViewAssigns(viewAssignMapper.selectList(Wrappers.<MetaViewAssignEntity>lambdaQuery()
+      .eq(MetaViewAssignEntity::getVersionId, ver.getVersionId())));
     return meta;
   }
 }

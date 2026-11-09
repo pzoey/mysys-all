@@ -68,7 +68,10 @@ export interface MetaLayout {
 export interface MetaViewDef {
   viewCode: string;
   viewType: string;
+  isDefault?: boolean;
   layout?: MetaLayout | null;
+  remark?: string;
+  fallbackFromForm?: boolean;
 }
 
 export interface MetaDef {
@@ -82,4 +85,11 @@ export interface MetaDef {
   actions: MetaAction[];
   relations?: any[];
   views?: Record<string, MetaViewDef>;
+  /** 运行时按角色解析后的 list/form/detail viewCode */
+  resolvedViews?: {
+    list?: string | null;
+    form?: string | null;
+    detail?: string | null;
+    detailFallbackFromForm?: boolean;
+  };
 }

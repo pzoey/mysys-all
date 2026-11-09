@@ -21,6 +21,7 @@ public class MetaLifecycleService {
   private final MetaRelationMapper relationMapper;
   private final MetaActionMapper actionMapper;
   private final MetaViewMapper viewMapper;
+  private final MetaViewAssignMapper viewAssignMapper;
   private final MetaDefinitionService definitionService;
   private final MetaPublishValidator publishValidator;
 
@@ -59,6 +60,7 @@ public class MetaLifecycleService {
     bundle.setRelations(relationMapper.selectList(Wrappers.<MetaRelationEntity>lambdaQuery().eq(MetaRelationEntity::getVersionId, draft.getVersionId())));
     bundle.setActions(actionMapper.selectList(Wrappers.<MetaActionEntity>lambdaQuery().eq(MetaActionEntity::getVersionId, draft.getVersionId())));
     bundle.setViews(viewMapper.selectList(Wrappers.<MetaViewEntity>lambdaQuery().eq(MetaViewEntity::getVersionId, draft.getVersionId())));
+    bundle.setViewAssigns(viewAssignMapper.selectList(Wrappers.<MetaViewAssignEntity>lambdaQuery().eq(MetaViewAssignEntity::getVersionId, draft.getVersionId())));
     var check = publishValidator.validate(bundle);
     if (!check.ok()) throw new ServiceException("发布校验失败: " + String.join("; ", check.getErrors()));
     if (obj.getPublishedVersionId() != null) {
@@ -138,7 +140,12 @@ public class MetaLifecycleService {
       a.setActionId(IdGeneratorUtil.nextLongId()); a.setVersionId(newVersionId); actionMapper.insert(a);
     }
     for (MetaViewEntity v : viewMapper.selectList(Wrappers.<MetaViewEntity>lambdaQuery().eq(MetaViewEntity::getVersionId, sourceVersionId))) {
-      v.setViewId(IdGeneratorUtil.nextLongId()); v.setVersionId(newVersionId); viewMapper.insert(v);
+      v.setViewId(IdGeneratorUtil.nextLongId()); v.setVersionId(newVersionId);
+      if (v.getIsDefault() == null || v.getIsDefault().isBlank()) v.setIsDefault("0");
+      viewMapper.insert(v);
+    }
+    for (MetaViewAssignEntity a : viewAssignMapper.selectList(Wrappers.<MetaViewAssignEntity>lambdaQuery().eq(MetaViewAssignEntity::getVersionId, sourceVersionId))) {
+      a.setAssignId(IdGeneratorUtil.nextLongId()); a.setVersionId(newVersionId); viewAssignMapper.insert(a);
     }
     return newVersionId;
   }

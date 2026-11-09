@@ -10,7 +10,7 @@
               <el-row :gutter="12">
                 <el-col v-for="f in fieldsOf(g)" :key="f.fieldCode" :span="spanOf(f, g)">
                   <el-form-item :label="f.fieldLabel" :prop="f.fieldCode">
-                    <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" />
+                    <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" :readonly="readonly" />
                   </el-form-item>
                 </el-col>
               </el-row>
@@ -23,7 +23,7 @@
             <el-row :gutter="12">
               <el-col v-for="f in fieldsOf(g)" :key="f.fieldCode" :span="spanOf(f, g)">
                 <el-form-item :label="f.fieldLabel" :prop="f.fieldCode">
-                  <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" />
+                  <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" :readonly="readonly" />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -36,14 +36,14 @@
         :api-code="block.apiCode!"
         :foreign-field="block.foreignField!"
         :foreign-value="pkValue"
-        :inline-edit="!!block.inlineEdit"
+        :inline-edit="readonly ? false : !!block.inlineEdit"
       />
     </template>
   </div>
   <el-row v-else :gutter="12">
     <el-col v-for="f in flatFields" :key="f.fieldCode" :span="spanOf(f)">
       <el-form-item :label="f.fieldLabel" :prop="f.fieldCode">
-        <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" />
+        <MetaFieldWidget v-model="form[f.fieldCode]" :field="f" :readonly="readonly" />
       </el-form-item>
     </el-col>
   </el-row>
@@ -53,15 +53,27 @@ import type { MetaDef, MetaField, MetaLayoutBlock, MetaLayoutGroup } from '@/api
 import MetaFieldWidget from './MetaFieldWidget.vue';
 import MetaRelatedList from './MetaRelatedList.vue';
 
-const props = defineProps<{
-  meta: MetaDef;
-  form: Record<string, any>;
-  pkValue?: string | number | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    meta: MetaDef;
+    form: Record<string, any>;
+    pkValue?: string | number | null;
+    /** form=编辑布局；detail=详情布局（缺省回退 form） */
+    viewType?: 'form' | 'detail';
+    readonly?: boolean;
+  }>(),
+  { viewType: 'form', readonly: false }
+);
 
 const activeTab = reactive<Record<string, string>>({});
-const formLayout = computed(() => props.meta.views?.form?.layout || props.meta.views?.defaultForm?.layout || null);
-const blocks = computed<MetaLayoutBlock[]>(() => formLayout.value?.blocks || []);
+const resolvedLayout = computed(() => {
+  const views = props.meta.views || {};
+  if (props.viewType === 'detail') {
+    return views.detail?.layout || views.defaultDetail?.layout || views.form?.layout || views.defaultForm?.layout || null;
+  }
+  return views.form?.layout || views.defaultForm?.layout || null;
+});
+const blocks = computed<MetaLayoutBlock[]>(() => resolvedLayout.value?.blocks || []);
 const fieldMap = computed(() => {
   const m: Record<string, MetaField> = {};
   for (const f of props.meta.fields || []) m[f.fieldCode] = f;

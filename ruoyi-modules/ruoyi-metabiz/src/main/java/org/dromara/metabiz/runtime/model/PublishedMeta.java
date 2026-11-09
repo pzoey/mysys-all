@@ -11,6 +11,7 @@ public class PublishedMeta implements Serializable {
   private List<MetaRelationEntity> relations = new ArrayList<>();
   private List<MetaActionEntity> actions = new ArrayList<>();
   private List<MetaViewEntity> views = new ArrayList<>();
+  private List<MetaViewAssignEntity> viewAssigns = new ArrayList<>();
 
   public MetaFieldEntity fieldByCode(String code) {
     return fields.stream().filter(f -> Objects.equals(f.getFieldCode(), code)).findFirst().orElse(null);

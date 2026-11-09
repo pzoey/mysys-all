@@ -10,8 +10,8 @@ import org.dromara.metabiz.meta.model.MetaDraftBundle;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 对象设计器：仅编辑草稿版本；已发布内容只读。
@@ -26,6 +26,7 @@ public class MetaDesignerService {
     private final MetaRelationMapper relationMapper;
     private final MetaActionMapper actionMapper;
     private final MetaViewMapper viewMapper;
+    private final MetaViewAssignMapper viewAssignMapper;
     private final MetaDefinitionService definitionService;
     private final MetaLifecycleService lifecycleService;
 
@@ -63,6 +64,10 @@ public class MetaDesignerService {
             .eq(MetaActionEntity::getVersionId, versionId).orderByAsc(MetaActionEntity::getOrderNum)));
         b.setViews(viewMapper.selectList(Wrappers.<MetaViewEntity>lambdaQuery()
             .eq(MetaViewEntity::getVersionId, versionId)));
+        b.setViewAssigns(viewAssignMapper.selectList(Wrappers.<MetaViewAssignEntity>lambdaQuery()
+            .eq(MetaViewAssignEntity::getVersionId, versionId)
+            .orderByAsc(MetaViewAssignEntity::getRoleId)
+            .orderByAsc(MetaViewAssignEntity::getViewType)));
         return b;
     }
 
@@ -76,7 +81,6 @@ public class MetaDesignerService {
         if (patch.getRemark() != null) obj.setRemark(patch.getRemark());
         if (patch.getStatus() != null) obj.setStatus(patch.getStatus());
         if (patch.getLogicDeleteColumn() != null) obj.setLogicDeleteColumn(patch.getLogicDeleteColumn());
-        // 表名/主键：有草稿时允许调整（发布前）
         if (obj.getDraftVersionId() != null) {
             if (patch.getTableName() != null) obj.setTableName(patch.getTableName());
             if (patch.getPkColumn() != null) obj.setPkColumn(patch.getPkColumn());
@@ -95,11 +99,14 @@ public class MetaDesignerService {
         if (bundle.getObject() != null) {
             updateObject(apiCode, bundle.getObject());
         }
-        // 全量替换草稿子表（简单可靠）
+        normalizeViews(bundle.getViews());
+        normalizeAssigns(bundle.getViewAssigns(), bundle.getViews());
+
         fieldMapper.delete(Wrappers.<MetaFieldEntity>lambdaQuery().eq(MetaFieldEntity::getVersionId, draftId));
         relationMapper.delete(Wrappers.<MetaRelationEntity>lambdaQuery().eq(MetaRelationEntity::getVersionId, draftId));
         actionMapper.delete(Wrappers.<MetaActionEntity>lambdaQuery().eq(MetaActionEntity::getVersionId, draftId));
         viewMapper.delete(Wrappers.<MetaViewEntity>lambdaQuery().eq(MetaViewEntity::getVersionId, draftId));
+        viewAssignMapper.delete(Wrappers.<MetaViewAssignEntity>lambdaQuery().eq(MetaViewAssignEntity::getVersionId, draftId));
 
         if (bundle.getFields() != null) {
             int i = 0;
@@ -133,8 +140,80 @@ public class MetaDesignerService {
             for (MetaViewEntity v : bundle.getViews()) {
                 v.setViewId(IdGeneratorUtil.nextLongId());
                 v.setVersionId(draftId);
+                if (v.getIsDefault() == null || v.getIsDefault().isBlank()) v.setIsDefault("0");
                 viewMapper.insert(v);
             }
         }
+        if (bundle.getViewAssigns() != null) {
+            for (MetaViewAssignEntity a : bundle.getViewAssigns()) {
+                a.setAssignId(IdGeneratorUtil.nextLongId());
+                a.setVersionId(draftId);
+                viewAssignMapper.insert(a);
+            }
+        }
     }
+
+    /** 同一 view_type 仅保留一个 is_default=1；缺省时按 default* 或首条补齐。 */
+    static void normalizeViews(List<MetaViewEntity> views) {
+        if (views == null || views.isEmpty()) return;
+        Map<String, List<MetaViewEntity>> byType = views.stream()
+            .filter(v -> v.getViewType() != null && !v.getViewType().isBlank())
+            .collect(Collectors.groupingBy(MetaViewEntity::getViewType, LinkedHashMap::new, Collectors.toList()));
+        for (Map.Entry<String, List<MetaViewEntity>> e : byType.entrySet()) {
+            List<MetaViewEntity> list = e.getValue();
+            MetaViewEntity def = null;
+            for (MetaViewEntity v : list) {
+                if ("1".equals(v.getIsDefault())) {
+                    if (def == null) def = v;
+                    else v.setIsDefault("0");
+                }
+            }
+            if (def == null) {
+                String prefer = switch (e.getKey()) {
+                    case "list" -> "defaultList";
+                    case "form" -> "defaultForm";
+                    case "detail" -> "defaultDetail";
+                    default -> null;
+                };
+                for (MetaViewEntity v : list) {
+                    if (prefer != null && prefer.equals(v.getViewCode())) { def = v; break; }
+                }
+                if (def == null) def = list.get(0);
+                def.setIsDefault("1");
+            }
+            for (MetaViewEntity v : list) {
+                if (v != def) {
+                    if (v.getIsDefault() == null || v.getIsDefault().isBlank()) v.setIsDefault("0");
+                }
+            }
+        }
+    }
+
+    static void normalizeAssigns(List<MetaViewAssignEntity> assigns, List<MetaViewEntity> views) {
+        if (assigns == null) return;
+        Set<String> codes = views == null ? Set.of() : views.stream()
+            .map(MetaViewEntity::getViewCode).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<String, MetaViewAssignEntity> uniq = new LinkedHashMap<>();
+        for (MetaViewAssignEntity a : assigns) {
+            if (a.getRoleId() == null || blank(a.getViewType()) || blank(a.getViewCode())) continue;
+            if (!codes.isEmpty() && !codes.contains(a.getViewCode())) {
+                throw new ServiceException("视图分配引用了不存在的 viewCode: " + a.getViewCode());
+            }
+            // 校验 view_code 的 view_type 一致
+            if (views != null) {
+                MetaViewEntity match = views.stream()
+                    .filter(v -> a.getViewCode().equals(v.getViewCode())).findFirst().orElse(null);
+                if (match != null && match.getViewType() != null
+                    && !match.getViewType().equals(a.getViewType())) {
+                    throw new ServiceException("视图分配类型与视图不一致: " + a.getViewCode());
+                }
+            }
+            String key = a.getRoleId() + "|" + a.getViewType();
+            uniq.put(key, a); // 后者覆盖，保证唯一
+        }
+        assigns.clear();
+        assigns.addAll(uniq.values());
+    }
+
+    private static boolean blank(String s) { return s == null || s.isBlank(); }
 }

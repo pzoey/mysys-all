@@ -308,10 +308,21 @@ public class MetaWorkflowController extends BaseController {
         List<MetaViewEntity> views = viewMapper.selectList(Wrappers.<MetaViewEntity>lambdaQuery()
             .eq(MetaViewEntity::getVersionId, versionId));
         String formLayout = null;
+        String detailLayout = null;
         for (MetaViewEntity v : views) {
-            if ("form".equals(v.getViewCode()) || "defaultForm".equals(v.getViewCode())) {
+            if ("form".equals(v.getViewType()) && "1".equals(v.getIsDefault())) {
                 formLayout = v.getLayoutJson();
-                if ("form".equals(v.getViewCode())) break;
+            }
+            if ("detail".equals(v.getViewType()) && "1".equals(v.getIsDefault())) {
+                detailLayout = v.getLayoutJson();
+            }
+        }
+        for (MetaViewEntity v : views) {
+            if (formLayout == null && ("form".equals(v.getViewCode()) || "defaultForm".equals(v.getViewCode()))) {
+                formLayout = v.getLayoutJson();
+            }
+            if (detailLayout == null && ("detail".equals(v.getViewCode()) || "defaultDetail".equals(v.getViewCode()))) {
+                detailLayout = v.getLayoutJson();
             }
         }
         Map<String, Object> body = new LinkedHashMap<>();
@@ -321,6 +332,7 @@ public class MetaWorkflowController extends BaseController {
         body.put("published", obj.getPublishedVersionId() != null);
         body.put("fields", fields);
         body.put("formLayoutJson", formLayout);
+        body.put("detailLayoutJson", detailLayout);
         return R.ok(body);
     }
 

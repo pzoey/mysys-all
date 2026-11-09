@@ -46,7 +46,7 @@
             </el-row>
           </template>
 
-          <el-alert class="mb-3" type="info" :closable="false" title="已发布不可直改：确保草稿 → 编辑保存 → 发布。布局与字段排序随草稿走。" />
+          <el-alert class="mb-3" type="info" :closable="false" title="已发布不可直改：确保草稿 → 编辑保存 → 发布。多布局随版本走；每类型有且仅一个默认（is_default）。" />
 
           <el-tabs v-model="tab">
             <el-tab-pane label="对象" name="object">
@@ -103,42 +103,105 @@
 
             <el-tab-pane label="布局" name="layout">
               <el-row :gutter="10" class="mb-[10px]" align="middle">
-                <el-col :span="8">
-                  <el-select v-model="formViewIndex" style="width: 100%" :disabled="!bundle?.views?.length" placeholder="选择 form 视图">
-                    <el-option
-                      v-for="(v, i) in formViewOptions"
-                      :key="i"
-                      :label="`${v.viewCode} (${v.viewType})`"
-                      :value="v.index"
-                    />
-                  </el-select>
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="openAddView">新增布局</el-button>
                 </el-col>
                 <el-col :span="1.5">
-                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain :disabled="!isDraft" @click="ensureFormView">确保表单视图</el-button>
+                  <el-button v-hasPermi="['metabiz:admin:edit']" plain :disabled="!isDraft" @click="ensureDefaultViews">补齐默认三套</el-button>
                 </el-col>
                 <el-col :span="1.5">
                   <el-switch v-model="showLayoutJson" active-text="高级 JSON" />
                 </el-col>
               </el-row>
-              <MetaLayoutDesigner
-                v-if="currentFormView"
-                v-model="currentLayout"
-                :fields="layoutFields"
-                :relations="bundle?.relations || []"
-                :disabled="!isDraft"
-                :enable-mode="false"
-              />
-              <el-empty v-else description="请先「确保表单视图」或选择 form 类型视图" />
-              <el-input
-                v-if="showLayoutJson && currentFormView"
-                v-model="currentFormView.layoutJson"
-                class="mt-3"
-                type="textarea"
-                :rows="12"
-                :disabled="!isDraft"
-                placeholder="layout_json"
-                @change="onLayoutJsonManual"
-              />
+              <el-table :data="bundle?.views || []" border class="mb-[10px]">
+                <el-table-column label="viewCode" min-width="140">
+                  <template #default="{ row }">
+                    <el-input v-model="row.viewCode" size="small" :disabled="!isDraft" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="类型" width="130">
+                  <template #default="{ row }">
+                    <el-select v-model="row.viewType" size="small" :disabled="!isDraft" style="width: 100%">
+                      <el-option label="列表 list" value="list" />
+                      <el-option label="表单 form" value="form" />
+                      <el-option label="详情 detail" value="detail" />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="默认" width="100" align="center">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.isDefault === '1' || row.isDefault === true" type="success" size="small">默认</el-tag>
+                    <el-button v-else link type="primary" :disabled="!isDraft" @click="setDefaultView(row)">设为默认</el-button>
+                  </template>
+                </el-table-column>
+                <el-table-column label="备注" min-width="140">
+                  <template #default="{ row }"><el-input v-model="row.remark" size="small" :disabled="!isDraft" /></template>
+                </el-table-column>
+                <el-table-column label="操作" width="200" align="center" fixed="right">
+                  <template #default="{ $index }">
+                    <el-button link type="primary" @click="openLayoutEditor($index)">设计</el-button>
+                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeView($index)" />
+                  </template>
+                </el-table-column>
+              </el-table>
+
+              <el-divider content-position="left">角色分配（同一角色同一类型仅一套；未分配走默认）</el-divider>
+              <el-row :gutter="10" class="mb-[10px]">
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="addAssign">新增分配</el-button>
+                </el-col>
+              </el-row>
+              <el-table :data="bundle?.viewAssigns || []" border class="mb-[10px]">
+                <el-table-column label="角色" min-width="180">
+                  <template #default="{ row }">
+                    <el-select v-model="row.roleId" filterable clearable size="small" :disabled="!isDraft" style="width: 100%" placeholder="选择角色">
+                      <el-option v-for="r in roleOptions" :key="r.roleId" :label="`${r.roleName} (${r.roleId})`" :value="r.roleId" />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="类型" width="130">
+                  <template #default="{ row }">
+                    <el-select v-model="row.viewType" size="small" :disabled="!isDraft" style="width: 100%" @change="row.viewCode = ''">
+                      <el-option label="list" value="list" />
+                      <el-option label="form" value="form" />
+                      <el-option label="detail" value="detail" />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="视图" min-width="160">
+                  <template #default="{ row }">
+                    <el-select v-model="row.viewCode" size="small" :disabled="!isDraft" style="width: 100%" placeholder="viewCode">
+                      <el-option v-for="v in viewsOfType(row.viewType)" :key="v.viewCode" :label="v.viewCode" :value="v.viewCode" />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                  <template #default="{ $index }">
+                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeAssign($index)" />
+                  </template>
+                </el-table-column>
+              </el-table>
+
+              <el-drawer v-model="layoutDrawer" :title="layoutDrawerTitle" size="80%" destroy-on-close>
+                <MetaLayoutDesigner
+                  v-if="currentEditView"
+                  v-model="currentLayout"
+                  :fields="layoutFields"
+                  :relations="bundle?.relations || []"
+                  :disabled="!isDraft"
+                  :enable-mode="false"
+                  :view-type="currentEditView.viewType || 'form'"
+                />
+                <el-input
+                  v-if="showLayoutJson && currentEditView"
+                  v-model="currentEditView.layoutJson"
+                  class="mt-3"
+                  type="textarea"
+                  :rows="10"
+                  :disabled="!isDraft"
+                  placeholder="layout_json"
+                />
+              </el-drawer>
             </el-tab-pane>
 
             <el-tab-pane label="关联" name="relations">
@@ -182,24 +245,6 @@
               </el-table>
             </el-tab-pane>
 
-            <el-tab-pane label="视图JSON" name="views">
-              <el-row :gutter="10" class="mb-[10px]">
-                <el-col :span="1.5">
-                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="addView">新增视图</el-button>
-                </el-col>
-              </el-row>
-              <div v-for="(v, idx) in bundle?.views || []" :key="idx" class="mb-[10px] border p-2 rounded">
-                <el-form label-width="90px" :inline="true">
-                  <el-form-item label="viewCode"><el-input v-model="v.viewCode" :disabled="!isDraft" /></el-form-item>
-                  <el-form-item label="viewType"><el-input v-model="v.viewType" :disabled="!isDraft" /></el-form-item>
-                  <el-form-item>
-                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeView(idx)">删除</el-button>
-                  </el-form-item>
-                </el-form>
-                <el-input v-model="v.layoutJson" type="textarea" :rows="6" :disabled="!isDraft" placeholder="layoutJson" />
-              </div>
-            </el-tab-pane>
-
             <el-tab-pane label="版本历史" name="history">
               <el-table :data="versions" border>
                 <el-table-column label="版本号" prop="versionNo" width="90" />
@@ -220,6 +265,24 @@
         <el-empty v-else description="请选择左侧对象" />
       </el-col>
     </el-row>
+
+    <el-dialog v-model="addViewDialog.visible" title="新增布局" width="480px" append-to-body destroy-on-close>
+      <el-form label-width="100px">
+        <el-form-item label="viewCode"><el-input v-model="addViewDialog.viewCode" placeholder="唯一编码" /></el-form-item>
+        <el-form-item label="类型">
+          <el-radio-group v-model="addViewDialog.viewType">
+            <el-radio value="list">列表</el-radio>
+            <el-radio value="form">表单</el-radio>
+            <el-radio value="detail">详情</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="设为默认"><el-switch v-model="addViewDialog.asDefault" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button type="primary" @click="confirmAddView">确定</el-button>
+        <el-button @click="addViewDialog.visible = false">取消</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -236,6 +299,7 @@ import {
   saveMetaDraft
 } from '@/api/metabiz/admin';
 import MetaLayoutDesigner from '@/components/metabiz/designer/MetaLayoutDesigner.vue';
+import { listRole } from '@/api/system/role';
 import { Rank } from '@element-plus/icons-vue';
 import draggable from 'vuedraggable';
 
@@ -247,58 +311,57 @@ const versions = ref<any[]>([]);
 const loading = ref(false);
 const tab = ref('object');
 const showLayoutJson = ref(false);
-const formViewIndex = ref<number>(-1);
+const layoutDrawer = ref(false);
+const editViewIndex = ref<number>(-1);
+const roleOptions = ref<any[]>([]);
 const dataTypes = ['string', 'long', 'int', 'decimal', 'bool', 'date', 'datetime', 'text', 'json'];
 const widgets = ['input', 'textarea', 'number', 'select', 'dict', 'date', 'datetime', 'metaPicker', 'switch'];
+const addViewDialog = reactive({ visible: false, viewCode: '', viewType: 'form', asDefault: false });
 
 const isDraft = computed(() => bundle.value?.version?.publishStatus === 'draft');
 const layoutFields = computed(() =>
   (bundle.value?.fields || []).map((f: any) => ({ fieldCode: f.fieldCode, fieldLabel: f.fieldLabel }))
 );
-const formViewOptions = computed(() => {
-  const views = bundle.value?.views || [];
-  return views
-    .map((v: any, index: number) => ({ ...v, index }))
-    .filter((v: any) => v.viewType === 'form' || v.viewCode === 'form' || String(v.viewType || '').includes('form'));
+const currentEditView = computed(() => {
+  if (editViewIndex.value < 0 || !bundle.value?.views?.length) return null;
+  return bundle.value.views[editViewIndex.value] || null;
 });
-const currentFormView = computed(() => {
-  if (!bundle.value?.views?.length) return null;
-  if (formViewIndex.value >= 0) return bundle.value.views[formViewIndex.value];
-  return formViewOptions.value[0] ? bundle.value.views[formViewOptions.value[0].index] : null;
+const layoutDrawerTitle = computed(() => {
+  const v = currentEditView.value;
+  if (!v) return '布局设计';
+  return `布局设计 · ${v.viewCode} (${v.viewType})`;
 });
 
-const parseLayout = (raw?: string): MetaLayout => {
-  if (!raw) return { version: 1, blocks: [] };
+const parseLayout = (raw?: string, viewType?: string): MetaLayout => {
+  const empty = viewType === 'list' ? { version: 1, columns: [] as string[] } : { version: 1, blocks: [] };
+  if (!raw) return empty;
   try {
     const o = JSON.parse(raw);
     if (o && typeof o === 'object') return o;
   } catch {
     /* ignore */
   }
-  return { version: 1, blocks: [] };
+  return empty;
 };
 
 const currentLayout = computed<MetaLayout>({
-  get: () => parseLayout(currentFormView.value?.layoutJson),
+  get: () => parseLayout(currentEditView.value?.layoutJson, currentEditView.value?.viewType),
   set: (v) => {
-    if (!currentFormView.value) return;
-    currentFormView.value.layoutJson = JSON.stringify(v || { version: 1, blocks: [] }, null, 2);
+    if (!currentEditView.value) return;
+    const vt = currentEditView.value.viewType;
+    const payload = vt === 'list' ? { version: 1, columns: v?.columns || [] } : v || { version: 1, blocks: [] };
+    currentEditView.value.layoutJson = JSON.stringify(payload, null, 2);
   }
 });
 
-const onLayoutJsonManual = () => {
-  // keep as-is; designer syncs via watch on modelValue
-};
-
-const syncFormViewIndex = () => {
-  const opts = formViewOptions.value;
-  if (!opts.length) {
-    formViewIndex.value = -1;
-    return;
+const viewsOfType = (vt: string) => (bundle.value?.views || []).filter((v: any) => v.viewType === vt);
+const normalizeDefaultFlags = () => {
+  if (!bundle.value?.views) return;
+  for (const v of bundle.value.views) {
+    if (v.isDefault === true) v.isDefault = '1';
+    if (v.isDefault === false || v.isDefault == null || v.isDefault === '') v.isDefault = '0';
   }
-  if (!opts.some((o: any) => o.index === formViewIndex.value)) {
-    formViewIndex.value = opts[0].index;
-  }
+  if (!bundle.value.viewAssigns) bundle.value.viewAssigns = [];
 };
 
 const loadObjects = async () => {
@@ -317,7 +380,7 @@ const loadDraft = async () => {
     const [d, v] = await Promise.all([loadMetaDraft(activeApi.value), listMetaVersions(activeApi.value)]);
     bundle.value = d.data;
     versions.value = v.data || [];
-    syncFormViewIndex();
+    normalizeDefaultFlags();
   } finally {
     loading.value = false;
   }
@@ -329,12 +392,13 @@ const doEnsureDraft = async () => {
 };
 const doSave = async () => {
   reseqFields();
+  normalizeDefaultFlags();
   await saveMetaDraft(activeApi.value, bundle.value);
   proxy?.$modal.msgSuccess('草稿已保存');
   await loadDraft();
 };
 const doPublish = async () => {
-  await proxy?.$modal.confirm('确认发布当前草稿？发布校验含布局字段引用。');
+  await proxy?.$modal.confirm('确认发布当前草稿？发布校验含布局字段引用与默认布局唯一性。');
   await publishMeta(activeApi.value);
   proxy?.$modal.msgSuccess('已发布');
   await loadDraft();
@@ -350,7 +414,7 @@ const previewVersion = async (versionId: number | string) => {
   try {
     const res = await loadMetaVersion(activeApi.value, versionId);
     bundle.value = res.data;
-    syncFormViewIndex();
+    normalizeDefaultFlags();
     tab.value = 'layout';
   } finally {
     loading.value = false;
@@ -377,8 +441,19 @@ const removeAction = async (index: number) => {
 };
 const removeView = async (index: number) => {
   await proxy?.$modal.confirm('确认删除该视图？');
+  const removed = bundle.value.views[index];
   bundle.value.views.splice(index, 1);
-  syncFormViewIndex();
+  if (removed && (removed.isDefault === '1' || removed.isDefault === true)) {
+    const peer = bundle.value.views.find((v: any) => v.viewType === removed.viewType);
+    if (peer) peer.isDefault = '1';
+  }
+  if (bundle.value.viewAssigns?.length) {
+    bundle.value.viewAssigns = bundle.value.viewAssigns.filter((a: any) => a.viewCode !== removed?.viewCode);
+  }
+  if (editViewIndex.value === index) {
+    layoutDrawer.value = false;
+    editViewIndex.value = -1;
+  }
 };
 const addField = () => {
   bundle.value.fields = bundle.value.fields || [];
@@ -405,45 +480,111 @@ const addAction = () => {
   bundle.value.actions = bundle.value.actions || [];
   bundle.value.actions.push({ actionCode: '', actionName: '', actionType: 'button', handlerKey: '', permSuffix: '', extJson: '', orderNum: bundle.value.actions.length });
 };
-const addView = () => {
-  bundle.value.views = bundle.value.views || [];
-  bundle.value.views.push({
-    viewCode: 'form',
-    viewType: 'form',
-    layoutJson: JSON.stringify({ version: 1, blocks: [] }, null, 2)
-  });
-  syncFormViewIndex();
-};
-const ensureFormView = () => {
-  bundle.value.views = bundle.value.views || [];
-  let idx = bundle.value.views.findIndex((v: any) => v.viewType === 'form' || v.viewCode === 'form');
-  if (idx < 0) {
-    bundle.value.views.push({
-      viewCode: 'form',
-      viewType: 'form',
-      layoutJson: JSON.stringify(
+
+const defaultFormLayout = () =>
+  JSON.stringify(
+    {
+      version: 1,
+      blocks: [
         {
-          version: 1,
-          blocks: [
-            {
-              code: 'main',
-              title: '主区域',
-              type: 'tabs',
-              tabs: [{ code: 'base', title: '基础', groups: [{ code: 'g1', title: '分组1', fields: [], fieldSpans: {} }] }]
-            }
-          ]
-        },
-        null,
-        2
-      )
-    });
-    idx = bundle.value.views.length - 1;
+          code: 'main',
+          title: '主区域',
+          type: 'tabs',
+          tabs: [{ code: 'base', title: '基础', groups: [{ code: 'g1', title: '分组1', fields: [], fieldSpans: {} }] }]
+        }
+      ]
+    },
+    null,
+    2
+  );
+const defaultListLayout = () => JSON.stringify({ version: 1, columns: [] }, null, 2);
+
+const openAddView = () => {
+  addViewDialog.viewCode = `custom_${Date.now().toString(36).slice(-4)}`;
+  addViewDialog.viewType = 'form';
+  addViewDialog.asDefault = false;
+  addViewDialog.visible = true;
+};
+const confirmAddView = () => {
+  bundle.value.views = bundle.value.views || [];
+  const code = (addViewDialog.viewCode || '').trim();
+  if (!code) {
+    proxy?.$modal.msgError('viewCode 不能为空');
+    return;
   }
-  formViewIndex.value = idx;
-  proxy?.$modal.msgSuccess('表单视图已就绪');
+  if (bundle.value.views.some((v: any) => v.viewCode === code)) {
+    proxy?.$modal.msgError('viewCode 已存在');
+    return;
+  }
+  const vt = addViewDialog.viewType;
+  if (addViewDialog.asDefault) {
+    for (const v of bundle.value.views) if (v.viewType === vt) v.isDefault = '0';
+  }
+  const hasDefault = bundle.value.views.some((v: any) => v.viewType === vt && v.isDefault === '1');
+  bundle.value.views.push({
+    viewCode: code,
+    viewType: vt,
+    isDefault: addViewDialog.asDefault || !hasDefault ? '1' : '0',
+    remark: '',
+    layoutJson: vt === 'list' ? defaultListLayout() : defaultFormLayout()
+  });
+  addViewDialog.visible = false;
+  openLayoutEditor(bundle.value.views.length - 1);
+};
+const ensureDefaultViews = () => {
+  bundle.value.views = bundle.value.views || [];
+  const ensure = (code: string, type: string, layout: string) => {
+    let v = bundle.value.views.find((x: any) => x.viewCode === code);
+    if (!v) {
+      const hasDefault = bundle.value.views.some((x: any) => x.viewType === type && (x.isDefault === '1' || x.isDefault === true));
+      v = { viewCode: code, viewType: type, isDefault: hasDefault ? '0' : '1', remark: '默认' + type, layoutJson: layout };
+      bundle.value.views.push(v);
+    } else if (!v.layoutJson) {
+      v.layoutJson = layout;
+    }
+    if (!bundle.value.views.some((x: any) => x.viewType === type && x.isDefault === '1')) {
+      v.isDefault = '1';
+    }
+  };
+  const form =
+    bundle.value.views.find((x: any) => x.viewType === 'form' && x.isDefault === '1') ||
+    bundle.value.views.find((x: any) => x.viewCode === 'defaultForm');
+  ensure('defaultList', 'list', defaultListLayout());
+  ensure('defaultForm', 'form', form?.layoutJson || defaultFormLayout());
+  ensure('defaultDetail', 'detail', form?.layoutJson || defaultFormLayout());
+  normalizeDefaultFlags();
+  proxy?.$modal.msgSuccess('已补齐 defaultList / defaultForm / defaultDetail');
+};
+const setDefaultView = (row: any) => {
+  for (const v of bundle.value.views || []) {
+    if (v.viewType === row.viewType) v.isDefault = '0';
+  }
+  row.isDefault = '1';
+};
+const openLayoutEditor = (index: number) => {
+  editViewIndex.value = index;
+  layoutDrawer.value = true;
+};
+const addAssign = () => {
+  bundle.value.viewAssigns = bundle.value.viewAssigns || [];
+  bundle.value.viewAssigns.push({ roleId: undefined, viewType: 'list', viewCode: '' });
+};
+const removeAssign = async (index: number) => {
+  await proxy?.$modal.confirm('确认删除该分配？');
+  bundle.value.viewAssigns.splice(index, 1);
+};
+const loadRoles = async () => {
+  try {
+    const res: any = await listRole({ pageNum: 1, pageSize: 200 } as any);
+    roleOptions.value = res.data?.rows || res.rows || [];
+  } catch {
+    roleOptions.value = [];
+  }
 };
 
-onMounted(loadObjects);
+onMounted(async () => {
+  await Promise.all([loadObjects(), loadRoles()]);
+});
 </script>
 
 <style scoped>

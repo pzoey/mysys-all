@@ -9,7 +9,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.*;
 
-/** 组装前端壳元数据：含布局、字段只读/隐藏、关联配置。 */
+/**
+ * 组装前端壳元数据：含布局、字段只读/隐藏、关联配置。
+ * 多布局解析：角色分配 → is_default → 旧别名/default*；detail 缺省时用 form 只读兜底。
+ */
 @Component
 @RequiredArgsConstructor
 public class MetaUiAssembler {
@@ -79,18 +82,109 @@ public class MetaUiAssembler {
         }
         root.put("relations", relations);
 
+        Map<String, MetaViewEntity> byCode = new LinkedHashMap<>();
+        for (MetaViewEntity v : meta.getViews()) {
+            if (v.getViewCode() != null) byCode.put(v.getViewCode(), v);
+        }
+
         Map<String, Object> views = new LinkedHashMap<>();
         for (MetaViewEntity v : meta.getViews()) {
-            Map<String, Object> vm = new LinkedHashMap<>();
-            vm.put("viewCode", v.getViewCode());
-            vm.put("viewType", v.getViewType());
-            vm.put("layout", parseLayout(v.getLayoutJson()));
-            views.put(v.getViewCode(), vm);
-            if ("list".equals(v.getViewType()) && !views.containsKey("list")) views.put("list", vm);
-            if ("form".equals(v.getViewType()) && !views.containsKey("form")) views.put("form", vm);
+            views.put(v.getViewCode(), toViewMap(v));
         }
+
+        String listCode = resolveViewCode(meta, "list", byCode);
+        String formCode = resolveViewCode(meta, "form", byCode);
+        String detailCode = resolveViewCode(meta, "detail", byCode);
+        boolean detailFallback = false;
+        if (detailCode == null && formCode != null) {
+            detailCode = formCode;
+            detailFallback = true;
+        }
+
+        putAlias(views, byCode, "list", listCode, false);
+        putAlias(views, byCode, "form", formCode, false);
+        putAlias(views, byCode, "detail", detailCode, detailFallback);
+
+        Map<String, Object> resolved = new LinkedHashMap<>();
+        resolved.put("list", listCode);
+        resolved.put("form", formCode);
+        resolved.put("detail", detailCode);
+        resolved.put("detailFallbackFromForm", detailFallback);
+        root.put("resolvedViews", resolved);
         root.put("views", views);
         return root;
+    }
+
+    /**
+     * 解析规则（写死）：
+     * 1) meta_view_assign：当前用户角色命中该 view_type → 按 role_id 升序取第一个命中的 view_code
+     * 2) 否则该 view_type 的 is_default=true
+     * 3) 否则旧别名：list/form/detail 视图码，或 defaultList/defaultForm/defaultDetail
+     */
+    private String resolveViewCode(PublishedMeta meta, String viewType, Map<String, MetaViewEntity> byCode) {
+        List<Long> roleIds = permissionService.currentRoleIdsSorted();
+        List<MetaViewAssignEntity> assigns = meta.getViewAssigns() == null ? List.of() : meta.getViewAssigns();
+        if (!roleIds.isEmpty() && !assigns.isEmpty()) {
+            Set<Long> roleSet = new HashSet<>(roleIds);
+            List<MetaViewAssignEntity> hits = new ArrayList<>();
+            for (MetaViewAssignEntity a : assigns) {
+                if (a.getRoleId() != null && roleSet.contains(a.getRoleId())
+                    && viewType.equals(a.getViewType()) && a.getViewCode() != null
+                    && byCode.containsKey(a.getViewCode())) {
+                    hits.add(a);
+                }
+            }
+            hits.sort(Comparator.comparing(MetaViewAssignEntity::getRoleId));
+            if (!hits.isEmpty()) return hits.get(0).getViewCode();
+        }
+
+        for (MetaViewEntity v : meta.getViews()) {
+            if (viewType.equals(v.getViewType()) && "1".equals(v.getIsDefault())) {
+                return v.getViewCode();
+            }
+        }
+
+        // 旧别名 / 种子码
+        String[] aliases = switch (viewType) {
+            case "list" -> new String[]{"list", "defaultList"};
+            case "form" -> new String[]{"form", "defaultForm"};
+            case "detail" -> new String[]{"detail", "defaultDetail"};
+            default -> new String[]{viewType};
+        };
+        for (String code : aliases) {
+            MetaViewEntity v = byCode.get(code);
+            if (v != null && (viewType.equals(v.getViewType()) || code.equals(viewType))) {
+                return code;
+            }
+        }
+        // 任意同类型第一套
+        for (MetaViewEntity v : meta.getViews()) {
+            if (viewType.equals(v.getViewType())) return v.getViewCode();
+        }
+        return null;
+    }
+
+    private void putAlias(Map<String, Object> views, Map<String, MetaViewEntity> byCode,
+                          String alias, String viewCode, boolean detailFallback) {
+        if (viewCode == null) return;
+        MetaViewEntity v = byCode.get(viewCode);
+        if (v == null) return;
+        Map<String, Object> vm = toViewMap(v);
+        if (detailFallback && "detail".equals(alias)) {
+            vm.put("viewType", "detail");
+            vm.put("fallbackFromForm", true);
+        }
+        views.put(alias, vm);
+    }
+
+    private Map<String, Object> toViewMap(MetaViewEntity v) {
+        Map<String, Object> vm = new LinkedHashMap<>();
+        vm.put("viewCode", v.getViewCode());
+        vm.put("viewType", v.getViewType());
+        vm.put("isDefault", "1".equals(v.getIsDefault()));
+        vm.put("layout", parseLayout(v.getLayoutJson()));
+        vm.put("remark", v.getRemark());
+        return vm;
     }
 
     private Object parseLayout(String json) {
