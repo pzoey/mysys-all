@@ -7,7 +7,7 @@
           <el-select v-else-if="f.widget === 'radio'" v-model="query[f.fieldCode]" clearable style="width: 140px">
             <el-option v-for="o in optionsOf(f)" :key="o.v" :label="o.l" :value="o.v" />
           </el-select>
-          <el-input v-else v-model="query[f.fieldCode]" clearable @keyup.enter="handleQuery" />
+          <el-input v-else v-model="query[f.fieldCode]" clearable style="width: 200px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
@@ -15,13 +15,20 @@
         </el-form-item>
       </el-form>
     </el-card>
+
     <el-card v-if="meta" shadow="hover">
       <template #header>
-        <el-button v-hasPermi="[perm('add')]" type="primary" plain icon="Plus" @click="formHost?.openCreate()">新增</el-button>
-        <el-button v-hasPermi="[perm('remove')]" type="danger" plain icon="Delete" :disabled="!ids.length" @click="handleDelete()">删除</el-button>
+        <el-row :gutter="10">
+          <el-col :span="1.5">
+            <el-button v-hasPermi="[perm('add')]" type="primary" plain icon="Plus" @click="formHost?.openCreate()">新增</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button v-hasPermi="[perm('remove')]" type="danger" plain icon="Delete" :disabled="!ids.length" @click="handleDelete()">删除</el-button>
+          </el-col>
+        </el-row>
       </template>
       <el-table v-loading="loading" border :data="rows" @selection-change="onSel">
-        <el-table-column type="selection" width="50" align="center" />
+        <el-table-column type="selection" width="55" align="center" />
         <el-table-column v-for="f in listFields" :key="f.fieldCode" :label="f.fieldLabel" min-width="120" show-overflow-tooltip>
           <template #default="{ row }">
             <template v-if="f.widget === 'metaPicker'">
@@ -33,7 +40,7 @@
             <template v-else>{{ row[f.fieldCode] ?? '-' }}</template>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" align="center" fixed="right">
+        <el-table-column label="操作" :width="opsWidth" align="center" fixed="right">
           <template #default="{ row }">
             <el-button v-hasPermi="[perm('edit')]" link type="primary" icon="Edit" @click="formHost?.openEdit(row[meta!.pkField])" />
             <el-button
@@ -50,6 +57,8 @@
       </el-table>
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="getList" />
     </el-card>
+
+    <el-empty v-else-if="!booting" description="未加载到元对象定义" />
     <MetaFormHost v-if="meta" ref="formHost" :meta="meta" :title="meta.objectName" @success="getList" />
   </div>
 </template>
@@ -91,6 +100,8 @@ const perm = (a: string) => `metabiz:${props.apiCode}:${a}`;
 const workflowActions = computed(() =>
   (meta.value?.actions || []).filter((a) => a.handlerKey === 'workflowSubmit')
 );
+const opsWidth = computed(() => 140 + Math.min(workflowActions.value.length, 3) * 72);
+
 const runAction = async (a: any, row: any) => {
   if (!meta.value) return;
   await proxy?.$modal.confirm(`确认执行【${a.actionName || a.actionCode}】？`);
@@ -98,7 +109,6 @@ const runAction = async (a: any, row: any) => {
   proxy?.$modal.msgSuccess('已提交');
   await getList();
 };
-
 
 const optionsOf = (f: MetaField) => {
   try {
@@ -152,7 +162,7 @@ const onSel = (sel: any[]) => {
 };
 const handleDelete = async (row?: any) => {
   const delIds = row ? [row[meta.value!.pkField]] : ids.value;
-  await proxy?.$modal.confirm('确认删除？');
+  await proxy?.$modal.confirm('确认删除选中的数据？');
   await delMetaRow(props.apiCode, delIds as any);
   proxy?.$modal.msgSuccess('删除成功');
   await getList();

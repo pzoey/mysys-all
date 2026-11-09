@@ -2,7 +2,7 @@
   <div class="meta-layout-designer" :class="{ 'is-disabled': disabled }">
     <el-row :gutter="12">
       <el-col :span="6">
-        <el-card shadow="never" class="palette-card">
+        <el-card shadow="hover" class="palette-card">
           <template #header>字段库</template>
           <draggable
             :list="paletteFields"
@@ -42,17 +42,29 @@
         </el-card>
       </el-col>
       <el-col :span="18">
-        <div class="mb-2 flex flex-wrap gap-2 items-center">
-          <el-button size="small" type="primary" plain :disabled="disabled" @click="addBlock('tabs')">加区域(Tabs)</el-button>
-          <el-button size="small" plain :disabled="disabled" @click="addBlock('form')">加区域(表单)</el-button>
-          <el-button size="small" plain :disabled="disabled || !selectedBlock || selectedBlock.type === 'relatedList'" @click="addTab">加 Tab</el-button>
-          <el-button size="small" plain :disabled="disabled || selection == null" @click="addGroup">加分组</el-button>
-          <el-button size="small" type="danger" plain :disabled="disabled || !selection" @click="removeSelection">删除选中</el-button>
-          <el-tag v-if="enableMode" type="warning" size="small">mode 扩展位已开（W1）</el-tag>
-        </div>
+        <el-row :gutter="10" class="mb-[10px]" align="middle">
+          <el-col :span="1.5">
+            <el-button type="primary" plain :disabled="disabled" @click="addBlock('tabs')">加区域(Tabs)</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button plain :disabled="disabled" @click="addBlock('form')">加区域(表单)</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button plain :disabled="disabled || !selectedBlock || selectedBlock.type === 'relatedList'" @click="addTab">加 Tab</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button plain :disabled="disabled || selection == null" @click="addGroup">加分组</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button type="danger" plain :disabled="disabled || !selection" @click="removeSelection">删除选中</el-button>
+          </el-col>
+          <el-col :span="1.5" v-if="enableMode">
+            <el-tag type="warning" size="small">mode 扩展位已开（W1）</el-tag>
+          </el-col>
+        </el-row>
         <draggable v-model="layout.blocks" item-key="__key" handle=".block-handle" group="blocks" :disabled="disabled" @change="emitLayout">
           <template #item="{ element: block, index: bi }">
-            <el-card shadow="hover" class="mb-3 block-card" :class="{ selected: selection?.kind === 'block' && selection.bi === bi }" @click.stop="selectBlock(Number(bi))">
+            <el-card shadow="hover" class="mb-[10px] block-card" :class="{ selected: selection?.kind === 'block' && selection.bi === bi }" @click.stop="selectBlock(Number(bi))">
               <template #header>
                 <div class="flex items-center gap-2 flex-wrap">
                   <el-icon class="block-handle cursor-move"><Rank /></el-icon>
@@ -151,6 +163,7 @@ const props = withDefaults(
   { fields: () => [], relations: () => [], disabled: false, enableMode: false }
 );
 const emit = defineEmits<{ (e: 'update:modelValue', v: MetaLayout): void }>();
+const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
 const layout = reactive<MetaLayout>({ version: 1, blocks: [] });
 const activeTabs = reactive<Record<number, string>>({});
@@ -227,7 +240,8 @@ const addTabAt = (bi: number) => {
   activeTabs[bi] = String(ti);
   emitLayout();
 };
-const removeTab = (bi: number, ti: number) => {
+const removeTab = async (bi: number, ti: number) => {
+  await proxy?.$modal.confirm('确认删除该 Tab？');
   layout.blocks?.[bi]?.tabs?.splice(ti, 1);
   activeTabs[bi] = '0';
   emitLayout();
@@ -259,7 +273,8 @@ const addGroupAt = (bi: number, ti: number) => {
   }
   emitLayout();
 };
-const removeGroup = (bi: number, ti: number, gi: number) => {
+const removeGroup = async (bi: number, ti: number, gi: number, skipConfirm = false) => {
+  if (!skipConfirm) await proxy?.$modal.confirm('确认删除该分组？');
   const b = layout.blocks?.[bi];
   if (!b) return;
   if (ti >= 0) b.tabs?.[ti]?.groups?.splice(gi, 1);
@@ -267,13 +282,17 @@ const removeGroup = (bi: number, ti: number, gi: number) => {
   selection.value = null;
   emitLayout();
 };
-const removeSelection = () => {
+const removeSelection = async () => {
   const s = selection.value;
   if (!s) return;
-  if (s.kind === 'block') layout.blocks?.splice(s.bi, 1);
-  else removeGroup(s.bi, s.ti ?? -1, s.gi!);
-  selection.value = null;
-  emitLayout();
+  if (s.kind === 'block') {
+    await proxy?.$modal.confirm('确认删除选中区域？');
+    layout.blocks?.splice(s.bi, 1);
+    selection.value = null;
+    emitLayout();
+  } else {
+    await removeGroup(s.bi, s.ti ?? -1, s.gi!);
+  }
 };
 </script>
 

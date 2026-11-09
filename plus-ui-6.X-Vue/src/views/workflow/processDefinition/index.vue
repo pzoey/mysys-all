@@ -23,71 +23,7 @@
             <template #header>
               <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
                 <div><h3>筛选条件</h3></div>
-              
-    <!-- MetaBiz 流程绑定 -->
-    <el-dialog v-model="metaBind.visible" :title="'MetaBiz 绑定 - ' + (metaBind.flowCode || '')" width="960px" append-to-body destroy-on-close>
-      <el-form label-width="120px" v-loading="metaBind.loading">
-        <el-form-item label="流程编码">
-          <el-input :model-value="metaBind.flowCode" disabled />
-        </el-form-item>
-        <el-form-item label="业务对象">
-          <el-select
-            v-model="metaBind.apiCode"
-            filterable
-            :disabled="metaBind.apiLocked"
-            placeholder="选择 apiCode（忽略草稿/发布态）"
-            style="width: 100%"
-            @change="onMetaApiChange"
-          >
-            <el-option
-              v-for="o in metaBind.apiOptions"
-              :key="o.apiCode"
-              :label="o.objectName + ' (' + o.apiCode + ')'"
-              :value="o.apiCode"
-            />
-          </el-select>
-          <div class="text-warning text-xs" v-if="metaBind.apiLocked">apiCode 创建后不可改</div>
-        </el-form-item>
-        <el-form-item label="标题字段">
-          <el-select v-model="metaBind.titleField" clearable filterable style="width: 100%">
-            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="编码字段">
-          <el-select v-model="metaBind.codeField" clearable filterable style="width: 100%">
-            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="变量字段">
-          <el-select v-model="metaBind.variableFields" multiple filterable clearable style="width: 100%">
-            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="metaBind.enabled" active-value="1" inactive-value="0" />
-          <span class="ml-2 text-xs text-gray-500">缺 wf_* 列时保存会保持未启用；启用前须先执行 Schema DDL 计划</span>
-        </el-form-item>
-        <el-alert v-if="metaBind.staleFields.length" type="warning" :closable="false" class="mb-2"
-          :title="'失效字段：' + metaBind.staleFields.join(', ')" />
-        <el-alert v-if="metaBind.planMsg" type="info" :closable="false" class="mb-2" :title="metaBind.planMsg" />
-        <el-divider>审批表单（L1 + mode）</el-divider>
-        <div class="mb-2">
-          <el-button size="small" @click="copyFromObjectLayout" :disabled="!metaBind.apiCode">从对象 form 布局复制</el-button>
-        </div>
-        <MetaLayoutDesigner
-          v-if="metaBind.apiCode"
-          v-model="metaBind.layout"
-          :fields="metaBind.fields"
-          :enable-mode="true"
-        />
-      </el-form>
-      <template #footer>
-        <el-button @click="metaBind.visible = false">取消</el-button>
-        <el-button type="primary" :loading="metaBind.saving" @click="saveMetaBind">保存绑定</el-button>
-      </template>
-    </el-dialog>
-
-</div>
+              </div>
             </template>
             <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-width="120px" class="query-form">
               <el-form-item label="流程定义名称" prop="flowName">
@@ -295,6 +231,89 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- MetaBiz 流程绑定 -->
+    <el-dialog
+      v-model="metaBind.visible"
+      :title="'MetaBiz 绑定 - ' + (metaBind.flowCode || '')"
+      width="920px"
+      append-to-body
+      destroy-on-close
+      :close-on-click-modal="false"
+      class="metabiz-bind-dialog"
+    >
+      <el-form label-width="100px" v-loading="metaBind.loading">
+        <el-form-item label="流程编码">
+          <el-input :model-value="metaBind.flowCode" disabled />
+        </el-form-item>
+        <el-form-item label="业务对象">
+          <el-select
+            v-model="metaBind.apiCode"
+            filterable
+            :disabled="metaBind.apiLocked"
+            placeholder="选择 apiCode（忽略草稿/发布态）"
+            style="width: 100%"
+            @change="onMetaApiChange"
+          >
+            <el-option
+              v-for="o in metaBind.apiOptions"
+              :key="o.apiCode"
+              :label="o.objectName + ' (' + o.apiCode + ')'"
+              :value="o.apiCode"
+            />
+          </el-select>
+          <div class="text-warning text-xs" v-if="metaBind.apiLocked">apiCode 创建后不可改</div>
+        </el-form-item>
+        <el-form-item label="标题字段">
+          <el-select v-model="metaBind.titleField" clearable filterable style="width: 100%">
+            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="编码字段">
+          <el-select v-model="metaBind.codeField" clearable filterable style="width: 100%">
+            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="变量字段">
+          <el-select v-model="metaBind.variableFields" multiple filterable clearable style="width: 100%">
+            <el-option v-for="f in metaBind.fields" :key="f.fieldCode" :label="f.fieldLabel + ' (' + f.fieldCode + ')'" :value="f.fieldCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="启用">
+          <el-switch v-model="metaBind.enabled" active-value="1" inactive-value="0" />
+          <span class="ml-2 text-xs text-gray-500">缺 wf_* 列时保存会保持未启用；启用前须先执行 Schema DDL 计划</span>
+        </el-form-item>
+        <el-alert
+          v-if="metaBind.staleFields.length"
+          type="warning"
+          :closable="false"
+          class="mb-[10px]"
+          :title="'失效字段：' + metaBind.staleFields.join(', ')"
+        />
+        <el-alert v-if="metaBind.planMsg" type="info" :closable="false" class="mb-[10px]" :title="metaBind.planMsg" />
+        <el-divider content-position="left">审批表单（L1 + mode）</el-divider>
+        <el-row :gutter="10" class="mb-[10px]">
+          <el-col :span="1.5">
+            <el-button type="primary" plain icon="CopyDocument" :disabled="!metaBind.apiCode" @click="copyFromObjectLayout">
+              从对象 form 布局复制
+            </el-button>
+          </el-col>
+        </el-row>
+        <div class="metabiz-bind-layout">
+          <MetaLayoutDesigner
+            v-if="metaBind.apiCode"
+            v-model="metaBind.layout"
+            :fields="metaBind.fields"
+            :enable-mode="true"
+          />
+          <el-empty v-else description="请先选择业务对象" />
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button type="primary" :loading="metaBind.saving" @click="saveMetaBind">保 存</el-button>
+        <el-button @click="metaBind.visible = false">取 消</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 部署文件 -->
     <el-dialog v-if="uploadDialog.visible" v-model="uploadDialog.visible" :title="uploadDialog.title" width="30%">

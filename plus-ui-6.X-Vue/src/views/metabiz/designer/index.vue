@@ -2,7 +2,7 @@
   <div class="p-2">
     <el-row :gutter="12">
       <el-col :span="5">
-        <el-card shadow="hover">
+        <el-card shadow="hover" class="metabiz-object-card">
           <template #header>
             <div class="flex justify-between items-center">
               <span>元对象</span>
@@ -22,21 +22,35 @@
       <el-col :span="19">
         <el-card v-if="activeApi" shadow="hover" v-loading="loading">
           <template #header>
-            <div class="flex flex-wrap gap-2 items-center">
-              <strong>{{ bundle?.object?.objectName || activeApi }}</strong>
-              <el-tag v-if="bundle?.version" size="small">v{{ bundle.version.versionNo }} / {{ bundle.version.publishStatus }}</el-tag>
-              <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" @click="doEnsureDraft">确保草稿</el-button>
-              <el-button v-hasPermi="['metabiz:admin:edit']" type="success" plain size="small" :disabled="!isDraft" @click="doSave">保存草稿</el-button>
-              <el-button v-hasPermi="['metabiz:admin:publish']" type="warning" plain size="small" :disabled="!isDraft" @click="doPublish">发布</el-button>
-              <el-button link type="primary" @click="loadDraft">刷新</el-button>
-            </div>
+            <el-row :gutter="10" align="middle">
+              <el-col :span="10">
+                <strong>{{ bundle?.object?.objectName || activeApi }}</strong>
+                <el-tag v-if="bundle?.version" size="small" class="ml-2">v{{ bundle.version.versionNo }} / {{ bundle.version.publishStatus }}</el-tag>
+              </el-col>
+              <el-col :span="14">
+                <el-row :gutter="10" justify="end">
+                  <el-col :span="1.5">
+                    <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="DocumentAdd" @click="doEnsureDraft">确保草稿</el-button>
+                  </el-col>
+                  <el-col :span="1.5">
+                    <el-button v-hasPermi="['metabiz:admin:edit']" type="success" plain icon="Select" :disabled="!isDraft" @click="doSave">保存草稿</el-button>
+                  </el-col>
+                  <el-col :span="1.5">
+                    <el-button v-hasPermi="['metabiz:admin:publish']" type="warning" plain icon="Upload" :disabled="!isDraft" @click="doPublish">发布</el-button>
+                  </el-col>
+                  <el-col :span="1.5">
+                    <el-button icon="Refresh" @click="loadDraft">刷新</el-button>
+                  </el-col>
+                </el-row>
+              </el-col>
+            </el-row>
           </template>
 
           <el-alert class="mb-3" type="info" :closable="false" title="已发布不可直改：确保草稿 → 编辑保存 → 发布。布局与字段排序随草稿走。" />
 
           <el-tabs v-model="tab">
             <el-tab-pane label="对象" name="object">
-              <el-form v-if="bundle?.object" label-width="120px" class="max-w-3xl">
+              <el-form v-if="bundle?.object" label-width="100px" class="max-w-3xl">
                 <el-form-item label="apiCode"><el-input :model-value="bundle.object.apiCode" disabled /></el-form-item>
                 <el-form-item label="名称"><el-input v-model="bundle.object.objectName" :disabled="!isDraft" /></el-form-item>
                 <el-form-item label="表名"><el-input v-model="bundle.object.tableName" :disabled="!isDraft" /></el-form-item>
@@ -55,10 +69,14 @@
             </el-tab-pane>
 
             <el-tab-pane label="字段" name="fields">
-              <div class="mb-2 flex gap-2 items-center">
-                <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" :disabled="!isDraft" @click="addField">新增字段</el-button>
-                <span class="text-sm text-gray-500">拖拽左侧手柄调整顺序，松手后写回 orderNum</span>
-              </div>
+              <el-row :gutter="10" class="mb-[10px]" align="middle">
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="addField">新增字段</el-button>
+                </el-col>
+                <el-col :span="12">
+                  <span class="text-sm text-gray-500">拖拽左侧手柄调整顺序，松手后写回 orderNum</span>
+                </el-col>
+              </el-row>
               <draggable v-model="bundle.fields" item-key="fieldCode" handle=".field-drag" :disabled="!isDraft" @end="reseqFields">
                 <template #item="{ element: row, index }">
                   <div class="field-row">
@@ -77,25 +95,31 @@
                     <el-checkbox v-model="row.formShow" true-value="1" false-value="0" :disabled="!isDraft">表单</el-checkbox>
                     <el-checkbox v-model="row.virtualFlag" true-value="1" false-value="0" :disabled="!isDraft">虚拟</el-checkbox>
                     <el-tag size="small" type="info">#{{ row.orderNum }}</el-tag>
-                    <el-button link type="danger" :disabled="!isDraft" @click="bundle.fields.splice(index, 1); reseqFields()">删</el-button>
+                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeField(index)" />
                   </div>
                 </template>
               </draggable>
             </el-tab-pane>
 
             <el-tab-pane label="布局" name="layout">
-              <div class="mb-2 flex gap-2 items-center flex-wrap">
-                <el-select v-model="formViewIndex" style="width: 260px" :disabled="!bundle?.views?.length">
-                  <el-option
-                    v-for="(v, i) in formViewOptions"
-                    :key="i"
-                    :label="`${v.viewCode} (${v.viewType})`"
-                    :value="v.index"
-                  />
-                </el-select>
-                <el-button v-hasPermi="['metabiz:admin:edit']" size="small" plain :disabled="!isDraft" @click="ensureFormView">确保表单视图</el-button>
-                <el-switch v-model="showLayoutJson" active-text="高级 JSON" />
-              </div>
+              <el-row :gutter="10" class="mb-[10px]" align="middle">
+                <el-col :span="8">
+                  <el-select v-model="formViewIndex" style="width: 100%" :disabled="!bundle?.views?.length" placeholder="选择 form 视图">
+                    <el-option
+                      v-for="(v, i) in formViewOptions"
+                      :key="i"
+                      :label="`${v.viewCode} (${v.viewType})`"
+                      :value="v.index"
+                    />
+                  </el-select>
+                </el-col>
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain :disabled="!isDraft" @click="ensureFormView">确保表单视图</el-button>
+                </el-col>
+                <el-col :span="1.5">
+                  <el-switch v-model="showLayoutJson" active-text="高级 JSON" />
+                </el-col>
+              </el-row>
               <MetaLayoutDesigner
                 v-if="currentFormView"
                 v-model="currentLayout"
@@ -118,50 +142,66 @@
             </el-tab-pane>
 
             <el-tab-pane label="关联" name="relations">
-              <div class="mb-2">
-                <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" :disabled="!isDraft" @click="addRelation">新增关联</el-button>
-              </div>
-              <el-table :data="bundle?.relations || []" border size="small">
+              <el-row :gutter="10" class="mb-[10px]">
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="addRelation">新增关联</el-button>
+                </el-col>
+              </el-row>
+              <el-table :data="bundle?.relations || []" border>
                 <el-table-column label="编码" min-width="120"><template #default="{ row }"><el-input v-model="row.relationCode" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="目标api" min-width="120"><template #default="{ row }"><el-input v-model="row.targetApiCode" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="类型" width="120"><template #default="{ row }"><el-input v-model="row.relationType" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="本字段" min-width="110"><template #default="{ row }"><el-input v-model="row.localField" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="目标字段" min-width="110"><template #default="{ row }"><el-input v-model="row.targetField" size="small" :disabled="!isDraft" /></template></el-table-column>
-                <el-table-column label="操作" width="70" align="center"><template #default="{ $index }"><el-button link type="danger" :disabled="!isDraft" @click="bundle!.relations.splice($index, 1)">删</el-button></template></el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                  <template #default="{ $index }">
+                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeRelation($index)" />
+                  </template>
+                </el-table-column>
               </el-table>
             </el-tab-pane>
 
             <el-tab-pane label="动作" name="actions">
-              <div class="mb-2">
-                <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" :disabled="!isDraft" @click="addAction">新增动作</el-button>
-              </div>
-              <el-table :data="bundle?.actions || []" border size="small">
+              <el-row :gutter="10" class="mb-[10px]">
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="addAction">新增动作</el-button>
+                </el-col>
+              </el-row>
+              <el-table :data="bundle?.actions || []" border>
                 <el-table-column label="编码" min-width="120"><template #default="{ row }"><el-input v-model="row.actionCode" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="名称" min-width="120"><template #default="{ row }"><el-input v-model="row.actionName" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="类型" width="120"><template #default="{ row }"><el-input v-model="row.actionType" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="handler" min-width="140"><template #default="{ row }"><el-input v-model="row.handlerKey" size="small" :disabled="!isDraft" /></template></el-table-column>
                 <el-table-column label="extJson" min-width="180"><template #default="{ row }"><el-input v-model="row.extJson" size="small" :disabled="!isDraft" placeholder='{"flowCode":"xxx"}' /></template></el-table-column>
                 <el-table-column label="权限后缀" min-width="120"><template #default="{ row }"><el-input v-model="row.permSuffix" size="small" :disabled="!isDraft" /></template></el-table-column>
-                <el-table-column label="操作" width="70" align="center"><template #default="{ $index }"><el-button link type="danger" :disabled="!isDraft" @click="bundle!.actions.splice($index, 1)">删</el-button></template></el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                  <template #default="{ $index }">
+                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeAction($index)" />
+                  </template>
+                </el-table-column>
               </el-table>
             </el-tab-pane>
 
             <el-tab-pane label="视图JSON" name="views">
-              <div class="mb-2">
-                <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain size="small" :disabled="!isDraft" @click="addView">新增视图</el-button>
-              </div>
-              <div v-for="(v, idx) in bundle?.views || []" :key="idx" class="mb-3 border p-2 rounded">
+              <el-row :gutter="10" class="mb-[10px]">
+                <el-col :span="1.5">
+                  <el-button v-hasPermi="['metabiz:admin:edit']" type="primary" plain icon="Plus" :disabled="!isDraft" @click="addView">新增视图</el-button>
+                </el-col>
+              </el-row>
+              <div v-for="(v, idx) in bundle?.views || []" :key="idx" class="mb-[10px] border p-2 rounded">
                 <el-form label-width="90px" :inline="true">
                   <el-form-item label="viewCode"><el-input v-model="v.viewCode" :disabled="!isDraft" /></el-form-item>
                   <el-form-item label="viewType"><el-input v-model="v.viewType" :disabled="!isDraft" /></el-form-item>
-                  <el-form-item><el-button link type="danger" :disabled="!isDraft" @click="bundle!.views.splice(idx, 1)">删除</el-button></el-form-item>
+                  <el-form-item>
+                    <el-button link type="primary" icon="Delete" :disabled="!isDraft" @click="removeView(idx)">删除</el-button>
+                  </el-form-item>
                 </el-form>
                 <el-input v-model="v.layoutJson" type="textarea" :rows="6" :disabled="!isDraft" placeholder="layoutJson" />
               </div>
             </el-tab-pane>
 
             <el-tab-pane label="版本历史" name="history">
-              <el-table :data="versions" border size="small">
+              <el-table :data="versions" border>
                 <el-table-column label="版本号" prop="versionNo" width="90" />
                 <el-table-column label="状态" prop="publishStatus" width="110" />
                 <el-table-column label="基于" prop="basedOnVersionId" min-width="140" />
@@ -322,6 +362,24 @@ const reseqFields = () => {
     f.orderNum = (i + 1) * 10;
   });
 };
+const removeField = async (index: number) => {
+  await proxy?.$modal.confirm('确认删除该字段？');
+  bundle.value.fields.splice(index, 1);
+  reseqFields();
+};
+const removeRelation = async (index: number) => {
+  await proxy?.$modal.confirm('确认删除该关联？');
+  bundle.value.relations.splice(index, 1);
+};
+const removeAction = async (index: number) => {
+  await proxy?.$modal.confirm('确认删除该动作？');
+  bundle.value.actions.splice(index, 1);
+};
+const removeView = async (index: number) => {
+  await proxy?.$modal.confirm('确认删除该视图？');
+  bundle.value.views.splice(index, 1);
+  syncFormViewIndex();
+};
 const addField = () => {
   bundle.value.fields = bundle.value.fields || [];
   bundle.value.fields.push({
@@ -389,6 +447,10 @@ onMounted(loadObjects);
 </script>
 
 <style scoped>
+.metabiz-object-card {
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+}
 .field-row {
   display: flex;
   flex-wrap: wrap;

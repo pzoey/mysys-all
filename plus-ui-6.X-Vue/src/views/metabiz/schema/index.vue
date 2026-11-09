@@ -2,24 +2,34 @@
   <div class="p-2">
     <el-card shadow="hover" class="mb-[10px]">
       <el-form :inline="true" @submit.prevent>
-        <el-form-item label="apiCode">
+        <el-form-item label="对象">
           <el-select v-model="apiCode" filterable clearable placeholder="选择对象" style="width: 260px" @change="loadPlans">
             <el-option v-for="o in objects" :key="o.apiCode" :label="`${o.objectName} (${o.apiCode})`" :value="o.apiCode" />
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" icon="Search" @click="loadPlans">查询计划</el-button>
-          <el-button v-hasPermi="['metabiz:schema:query']" type="success" plain :disabled="!apiCode" @click="doCreate">比对生成计划</el-button>
+          <el-button type="primary" icon="Search" @click="loadPlans">搜索</el-button>
+          <el-button icon="Refresh" @click="resetQuery">重置</el-button>
         </el-form-item>
       </el-form>
       <el-alert type="warning" :closable="false" title="禁止静默改表：先比对生成计划 → 人工确认 → 再执行。不会自动 DROP 物理列。" />
     </el-card>
 
     <el-card shadow="hover">
+      <template #header>
+        <el-row :gutter="10">
+          <el-col :span="1.5">
+            <el-button v-hasPermi="['metabiz:schema:query']" type="primary" plain icon="Plus" :disabled="!apiCode" @click="doCreate">
+              比对生成计划
+            </el-button>
+          </el-col>
+        </el-row>
+      </template>
+
       <el-table v-loading="loading" border :data="plans">
         <el-table-column label="计划ID" prop="planId" min-width="160" show-overflow-tooltip />
-        <el-table-column label="apiCode" prop="apiCode" width="140" />
-        <el-table-column label="状态" prop="planStatus" width="110">
+        <el-table-column label="apiCode" prop="apiCode" width="140" show-overflow-tooltip />
+        <el-table-column label="状态" prop="planStatus" width="110" align="center">
           <template #default="{ row }">
             <el-tag :type="statusType(row.planStatus)" size="small">{{ row.planStatus }}</el-tag>
           </template>
@@ -27,7 +37,7 @@
         <el-table-column label="备注" prop="remark" min-width="140" show-overflow-tooltip />
         <el-table-column label="确认时间" prop="confirmTime" min-width="160" />
         <el-table-column label="执行时间" prop="executeTime" min-width="160" />
-        <el-table-column label="操作" width="280" align="center" fixed="right">
+        <el-table-column label="操作" width="260" align="center" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row)">详情</el-button>
             <el-button
@@ -54,21 +64,25 @@
           </template>
         </el-table-column>
       </el-table>
+      <el-empty v-if="!loading && !plans.length" description="暂无 Schema 计划" />
     </el-card>
 
-    <el-dialog v-model="detail.visible" title="Schema 计划详情" width="820px" append-to-body destroy-on-close>
-      <el-descriptions :column="2" border class="mb-3">
+    <el-dialog v-model="detail.visible" title="Schema 计划详情" width="760px" append-to-body destroy-on-close>
+      <el-descriptions :column="2" border class="mb-[10px]">
         <el-descriptions-item label="计划ID">{{ detail.row?.planId }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ detail.row?.planStatus }}</el-descriptions-item>
         <el-descriptions-item label="apiCode">{{ detail.row?.apiCode }}</el-descriptions-item>
         <el-descriptions-item label="versionId">{{ detail.row?.versionId }}</el-descriptions-item>
       </el-descriptions>
-      <h4 class="mb-2">差异 JSON</h4>
+      <el-divider content-position="left">差异 JSON</el-divider>
       <el-input :model-value="pretty(detail.row?.planJson)" type="textarea" :rows="8" readonly />
-      <h4 class="mt-3 mb-2">DDL</h4>
+      <el-divider content-position="left">DDL</el-divider>
       <el-input :model-value="detail.row?.ddlText || '(无)'" type="textarea" :rows="8" readonly />
-      <h4 class="mt-3 mb-2">执行日志</h4>
+      <el-divider content-position="left">执行日志</el-divider>
       <el-input :model-value="detail.row?.executeLog || '(无)'" type="textarea" :rows="5" readonly />
+      <template #footer>
+        <el-button type="primary" @click="detail.visible = false">关 闭</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -118,6 +132,10 @@ const loadPlans = async () => {
   } finally {
     loading.value = false;
   }
+};
+const resetQuery = () => {
+  apiCode.value = '';
+  loadPlans();
 };
 const doCreate = async () => {
   if (!apiCode.value) return;

@@ -1,11 +1,19 @@
 <template>
-  <el-dialog v-model="visible" :title="title" width="920px" append-to-body destroy-on-close @closed="emit('closed')">
+  <el-dialog
+    v-model="visible"
+    :title="title"
+    width="760px"
+    append-to-body
+    destroy-on-close
+    :close-on-click-modal="false"
+    @closed="emit('closed')"
+  >
     <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
       <MetaFormLayout :meta="meta" :form="form" :pk-value="form[meta.pkField]" />
     </el-form>
     <template #footer>
-      <el-button type="primary" @click="submit">确定</el-button>
-      <el-button @click="visible = false">取消</el-button>
+      <el-button type="primary" @click="submit">确 定</el-button>
+      <el-button @click="visible = false">取 消</el-button>
     </template>
   </el-dialog>
 </template>

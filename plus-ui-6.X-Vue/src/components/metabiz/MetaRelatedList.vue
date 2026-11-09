@@ -1,12 +1,12 @@
 <template>
-  <el-card shadow="never" class="mb-3">
+  <el-card shadow="hover" class="mb-[10px]">
     <template #header>
       <div class="flex items-center justify-between">
         <span>{{ title }}</span>
-        <el-button v-if="inlineEdit" type="primary" link icon="Plus" @click="addRow">新增行</el-button>
+        <el-button v-if="inlineEdit" type="primary" plain icon="Plus" @click="addRow">新增</el-button>
       </div>
     </template>
-    <el-table v-loading="loading" :data="rows" border size="small">
+    <el-table v-loading="loading" :data="rows" border>
       <el-table-column v-for="f in listFields" :key="f.fieldCode" :label="f.fieldLabel" min-width="120">
         <template #default="{ row }">
           <template v-if="inlineEdit && !f.readonly">
@@ -21,7 +21,7 @@
       <el-table-column v-if="inlineEdit" label="操作" width="140" fixed="right" align="center">
         <template #default="{ row, $index }">
           <el-button link type="primary" @click="saveRow(row)">保存</el-button>
-          <el-button link type="danger" @click="removeRow(row, $index)">删除</el-button>
+          <el-button link type="primary" icon="Delete" @click="removeRow(row, $index)" />
         </template>
       </el-table-column>
     </el-table>

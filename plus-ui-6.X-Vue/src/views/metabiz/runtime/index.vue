@@ -1,6 +1,6 @@
 <template>
   <MetaListPage v-if="apiCode" :api-code="apiCode" />
-  <el-empty v-else description="菜单未配置 apiCode（query_param）" />
+  <div v-else class="p-2"><el-empty description="菜单未配置 apiCode（query_param）" /></div>
 </template>
 <script setup lang="ts" name="MetaBizRuntime">
 import MetaListPage from '@/components/metabiz/MetaListPage.vue';

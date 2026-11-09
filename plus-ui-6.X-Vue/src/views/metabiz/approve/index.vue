@@ -1,6 +1,6 @@
 <template>
   <div class="p-2">
-    <el-card shadow="never">
+    <el-card shadow="never" class="mb-[10px]">
       <approvalButton
         @submitForm="() => undefined"
         @approvalVerifyOpen="approvalVerifyOpen"
@@ -14,7 +14,7 @@
         :mode="false"
       />
     </el-card>
-    <el-card shadow="never" style="height: 78vh; overflow-y: auto" v-loading="loading">
+    <el-card shadow="never" class="metabiz-approve-body" v-loading="loading">
       <el-form v-if="ready" :model="form" label-width="100px">
         <MetaApproveLayout
           ref="layoutRef"
@@ -25,7 +25,7 @@
           :stale-fields="staleFields"
           :field-edit-map="fieldEditMap"
         />
-        <div v-if="routeParams.type !== 'view' && editableCodes.length" class="mt-3">
+        <div v-if="routeParams.type !== 'view' && editableCodes.length" class="metabiz-approve-actions">
           <el-button type="primary" :loading="saving" @click="saveEditable">保存可填字段</el-button>
         </div>
       </el-form>
@@ -134,6 +134,7 @@ const saveEditable = async () => {
     modal.msgWarning('无可填字段');
     return;
   }
+  await modal.confirm('确认保存可填字段？');
   const values: Record<string, any> = {};
   for (const c of codes) values[c] = form.value[c];
   saving.value = true;
@@ -157,3 +158,16 @@ const submitCallback = async () => {
 
 onMounted(load);
 </script>
+
+<style scoped>
+.metabiz-approve-body {
+  height: 78vh;
+  overflow-y: auto;
+}
+.metabiz-approve-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  text-align: right;
+}
+</style>
