@@ -110,6 +110,12 @@
             <artifactId>ruoyi-odm</artifactId>
         </dependency>
 
+        <!-- MetaBiz 元数据驱动 -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>ruoyi-metabiz</artifactId>
+        </dependency>
+
         <!--  工作流模块  -->
         <dependency>
             <groupId>org.dromara</groupId>

@@ -1,0 +1,4 @@
+package org.dromara.metabiz.meta.mapper;
+import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
+import org.dromara.metabiz.meta.domain.MetaFieldEntity;
+public interface MetaFieldMapper extends BaseMapperPlus<MetaFieldEntity, MetaFieldEntity> {}

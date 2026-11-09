@@ -23,7 +23,8 @@
         <module>ruoyi-workflow</module>
         <module>ruoyi-ai</module>
         <module>ruoyi-base</module>
-        <module>ruoyi-odm</module>
+                <module>ruoyi-odm</module>
+        <module>ruoyi-metabiz</module>
     </modules>
 
 </project>

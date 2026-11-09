@@ -466,6 +466,13 @@
                 <version>${revision}</version>
             </dependency>
 
+            <!-- MetaBiz 元数据驱动 -->
+            <dependency>
+                <groupId>org.dromara</groupId>
+                <artifactId>ruoyi-metabiz</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
             <!--  工作流模块  -->
             <dependency>
                 <groupId>org.dromara</groupId>
