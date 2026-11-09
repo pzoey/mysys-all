@@ -18,7 +18,7 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 
 ## 2. 选定做法
 
-本方案在不改 Warm-Flow 内核与流程定义结构、不按 `apiCode` 在通用运行时堆分支的前提下，把流程接到 MetaBiz 运行时与 Handler 扩展点上。引擎 `business_id` 固定为 `apiCode + ':' + 记录主键`；启动与首节点办理走 `WorkflowService.startCompleteTask`；状态变更只消费 `ProcessEvent` / `ProcessDeleteEvent`。
+本方案在不改 Warm-Flow 内核与流程定义结构、不按 `apiCode` 在通用运行时堆分支的前提下，把流程接到 MetaBiz 运行时与 Handler 扩展点上。引擎 `business_id` 固定为 `apiCode + ':' + 记录主键`；启动默认 `startWorkFlow` + `submitVerify`/`completeTask`（绑定可开一键 `startCompleteTask` 例外）；状态变更只消费 `ProcessEvent` / `ProcessDeleteEvent`。
 
 **流程与业务对象的绑定入口在 Warm-Flow 审批定义侧**：创建或编辑流程定义时选择 MetaBiz `apiCode`。选择时**不看对象草稿/发布状态**，不按 `apiCode` 自动 `ensureDraft`，也不要求操作者先到对象设计器建草稿；只要 `apiCode` 在 `meta_object` 中存在即可落绑定。一个 `flowCode` 绑定且仅绑定一个 `apiCode`，**绑定一旦创建，`apiCode` 不可更改**；同一 `apiCode` 仍允许被多个 `flowCode` 绑定。对象设计器既有草稿/发布/回滚机制保持不变，也不再承担「选 flowCode / 存审批表单」的主数据职责。
 
@@ -142,7 +142,7 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 
 ### 2.4 Action 提交审批
 
-`workflowSubmit`：按 Action 的 `flowCode` 读 `meta_workflow` → 用行内 `api_code` 加载业务主行 → 校验无进行中实例且 `wf_status` 允许 → `StartProcessDTO`（`businessId=apiCode:主键`，变量含 `apiCode` 与有效 `variableFields` 快照，`bizExt` 用 title/code）→ `startCompleteTask`。`wf_*` 以 `ProcessEvent`（`submit=true`）回写为准。
+`workflowSubmit`：按 Action 的 `flowCode` 读 `meta_workflow` → 用行内 `api_code` 加载业务主行 → 校验无进行中实例且 `wf_status` 允许 → `StartProcessDTO`（`businessId=apiCode:主键`，变量含 `apiCode` 与有效 `variableFields` 快照，`bizExt` 用 title/code）。列表/表单提交默认走 `startWorkFlow` + `submitVerify` 再 `completeTask`（§8）；仅当绑定开启一键提交例外时才 `startCompleteTask`。`wf_*` 以 `ProcessEvent`（`submit=true`）回写为准。
 
 ### 2.5 状态同步与删实例
 
@@ -164,7 +164,7 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 
 ### 2.8 条件分支
 
-提交时写入仍有效的 `variableFields`；网关条件读实例变量。细则与类型、刷新时机、可选 SpEL Bean 边界见 **§7**。
+提交时写入仍有效的 `variableFields`；网关条件读实例变量。细则与类型、刷新时机见 **§7**。
 
 ## 3. 边界与分期
 
@@ -174,8 +174,8 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 | --- | --- |
 | **L1** | **已实施**：对象设计器字段排序 + 布局设计器；`layout_json`；运行时 `MetaFormLayout`；为审批 `fieldModes` 预留扩展 |
 | **W1** | **已实施**（2026-11-09）：`meta_workflow`（按 `flow_code`）；审批定义选 `apiCode`（忽略对象草稿态，apiCode 创建后不可改）；approveForm 复用 L1 组件；绑定保存/流程发布时写 `form_path`；Schema 补 `wf_*`（出计划、人工确认后执行）；失效字段配置告警 + 运行跳过；`workflowSubmit`；事件回写与删实例只改状态；`workflowGuard`；通用审批页 |
-| **W2** | 设计已定（见 §6、§8）；待实施：待办/已办/抄送联调、办理可填回写、bizExt、重提与撤销；**列表提交复用 `submitVerify` 选人/抄送/消息（§8，并入 W2）** |
-| **W3** | 设计已定（见 §7）；待实施：`variableFields` 快照入流程变量、条件网关约定、可选只读 SpEL Bean |
+| **W2** | 设计已定（见 §6、§8）；待实施：待办/已办/抄送联调、办理可填回写、bizExt、重提与撤销；列表提交默认 `submitVerify` 选人/抄送/消息（§8，与 W2 同迭代） |
+| **W3** | 设计已定（见 §7）；待实施：`variableFields` 主表快照入流程变量、条件网关仅用 `算子@@字段|值`、办理时合并可填白名单变量 |
 
 ## 4. 风险
 
@@ -183,7 +183,7 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 
 ## 5. 待 Tom 决策
 
-无。
+无。W3 / 提交弹窗相关五项已于 2026-11-09 19:57（Asia/Singapore）拍板，写入 §7、§8。
 
 ## 6. W2 设计（待办联调、可填回写、bizExt、重提撤销）
 
@@ -241,13 +241,13 @@ MetaBiz 侧已具备与接入相关的扩展点：`MetaActionHandler` / `MetaRec
 4. 退回后主行 `back`，列表可改子表并可再次提交；撤销后主行 `cancel`，同样可改可重提；删实例后主行 `draft`、实例字段清空，业务行与子行仍在。
 5. 抄送列表若产生抄送任务，跳转同一审批页且为只读。全程无 Warm-Flow 内核改动，无按 `apiCode` 的运行时分支，`meta_workflow` 仍为绑定表。
 
-## 7. W3 设计（variableFields、条件网关、可选 SpEL）
+## 7. W3 设计（variableFields 与条件网关）
 
-本方案在维持 `meta_workflow`、不改 Warm-Flow 内核、运行时不按 `apiCode` 分支的前提下，把绑定上的 `variable_fields` 白名单落到流程实例变量，并约定设计器里条件网关写法与可选 SpEL 组件边界。引擎侧条件求值能力以 Warm-Flow **2.1.1**（含 `warm-flow-plugin-modes-sb`）为准。
+本方案在维持 `meta_workflow`、不改 Warm-Flow 内核、运行时不按 `apiCode` 分支的前提下，把绑定上的 `variable_fields` 白名单落到流程实例变量，并约定设计器里条件网关写法。引擎侧条件求值能力以 Warm-Flow **2.1.1**（含 `warm-flow-plugin-modes-sb`）为准。W3 一期网关只用内置比较算子，不上 SpEL Bean。
 
 ### 7.1 变量写入
 
-`meta_workflow.variable_fields` 存 JSON 字符串数组，元素为 MetaBiz **主表** `fieldCode`（驼峰）。`workflowSubmit`（及重提）在组装 `StartProcessDTO.variables` 时：始终放入 `apiCode`；再按白名单从当前主行快照取值；白名单中已从最新已发布字段集消失的编码跳过并打日志。取值只读主表行，不读子表、不做聚合；需要「行数/合计」类条件时，由业务在主表冗余列维护，再把该列纳入白名单。
+`meta_workflow.variable_fields` 存 JSON 字符串数组，元素仅为 MetaBiz **主表** `fieldCode`（驼峰）；配置与保存校验均拒绝子表字段与聚合表达式。`workflowSubmit`（及重提）在组装 `StartProcessDTO.variables` 时：始终放入 `apiCode`；再按白名单从当前主行快照取值；白名单中已从最新已发布字段集消失的编码跳过并打日志。需要「行数/合计」类条件时，由业务在主表冗余列维护，再把该列纳入白名单。
 
 类型按字段 `dataType` 写入 Java 侧常见可比较类型：整数/长整/小数写入 Number（网关 `gt`/`lt` 等依赖数值比较）；布尔写入 Boolean；日期时间写入可被 `String.valueOf` 稳定表示的值或 epoch，与条件右值字面量约定一致；其余作字符串。变量名与 `fieldCode` 完全一致，网关表达式里的变量名必须同名（请假样例要求变量叫 `day`，MetaBiz 则直接用字段编码，例如 `amount`）。
 
@@ -265,27 +265,27 @@ MetaBiz 绑定配置页只维护 `variableFields` 白名单与字段存在性告
 
 ### 7.3 审批中改字段后变量是否刷新
 
-`approve/patch` 只改业务表可填列，**不**在 patch 当时改写流程实例变量。办理 `completeTask` 时，若请求未带业务变量，由审批页在调用前按绑定 `variableFields` ∩ 当前可填且仍有效的字段，从主行最新值组装 `variables` 并入办理参数，与引擎合并策略一致，使后续网关读到办理瞬间的快照。仅只读展示、未进入可填白名单的字段不因办理而改写实例变量。重提（`draft`/`back`/`cancel` 再 `workflowSubmit`）重新按主行做整份白名单快照并 `mergeVariable`。
+`approve/patch` 只改业务表可填列，**不**在 patch 当时改写流程实例变量。每次办理 `completeTask` 时，审批页（或封装接口）按绑定 `variableFields` ∩ 当前节点最终可填且仍有效的字段，从主行最新值组装 `variables` 并入办理参数，与引擎合并策略一致，使后续网关读到办理瞬间的快照。仅只读展示、未进入可填白名单的字段不因办理而改写实例变量。重提（`draft`/`back`/`cancel` 再 `workflowSubmit`）重新按主行做整份白名单快照并 `mergeVariable`。
 
-据此：条件网关默认依赖「提交快照 + 每次办理时对白名单可填字段的增量合并」；设计流程时把会影响分支的字段放进 `variableFields`，并在需要中途改分支的节点上标为可填。
+条件网关依赖「提交快照 + 每次办理时对白名单可填字段的增量合并」；设计流程时把会影响分支的字段放进 `variableFields`，并在需要中途改分支的节点上标为可填。
 
-### 7.4 可选 SpEL Bean
+### 7.4 SpEL 与办理人表达式
 
-一期网关优先用内置 `算子@@字段|值`。若表达式需读库或组合逻辑，允许增加**一个** Spring 组件（建议名 `metaWorkflowSpelComponent`），方法入参只来自流程变量中已存在的键，且调用方保证这些键 ⊆ 当前绑定 `variableFields`（外加引擎自带的 initiator 类变量）。组件内禁止任意拼 SQL、禁止反射调用未登记方法；对外只暴露只读查询类方法。`flow_spel` 表继续给人办理人/预览表达式用，MetaBiz 不在运行时按 `apiCode` 切换 Bean。自由 SpEL 字符串不得从业务表单或 `approveForm` 传入引擎。
+W3 一期网关条件**只用**内置形态 `算子@@字段|值`（`eq`/`ne`/`gt`/`ge`/`lt`/`le`/`like`/`notLike`），不交付 MetaBiz 专用 SpEL Bean，也不在绑定或 `approveForm` 中接收自由 SpEL 字符串。引擎插件虽具备 `spel`/`default` 条件策略，本阶段流程设计约定不使用它们做业务分支。`flow_spel` 表与现有 `SpelRuleComponent` 仍仅服务于 Warm-Flow 节点**办理人**等平台既有配置，与 MetaBiz 变量白名单无关；MetaBiz 运行时不按 `apiCode` 切换表达式 Bean。
 
 ### 7.5 涉及落点与验收（实施时）
 
-后端：`WorkflowSubmitActionHandler` 强化类型转换与白名单；审批办理前变量合并（审批页或 `MetaWorkflowController` 辅助接口）；可选 `metaWorkflowSpelComponent`；绑定校验告警。前端：绑定对话框维护 `variableFields` 多选（已发布字段）。设计器：Warm-Flow 网关线填写 `gt@@amount|100` 这类条件。验收：对 `wfDemo` 增加金额分支演示流或临时定义，提交不同 `amount` 走不同节点；审批中改可填且在白名单的字段后再办理，后续网关读到新值；不在白名单的字段改了不影响变量。
+后端：`WorkflowSubmitActionHandler` 强化主表白名单与类型转换；审批办理前按 §7.3 合并变量；绑定保存校验拒绝非主表字段。前端：绑定对话框维护 `variableFields` 多选（仅已发布主表字段）。设计器：Warm-Flow 网关线填写 `gt@@amount|100` 这类条件。验收：对 `wfDemo` 增加金额分支演示流或临时定义，提交不同 `amount` 走不同节点；审批中改可填且在白名单的字段后再办理，后续网关读到新值；不在白名单的字段改了不影响变量。
 
-## 8. 提交时选人与抄送（并入 W2）
+## 8. 提交时选人与抄送（与 W2 同迭代）
 
-列表「提交审批」今日只有确认框后直接 `workflowSubmit` → `startCompleteTask`（启动并自动办结首任务，消息类型写死站内信、无抄送、无弹窗选人）。平台请假等业务的选定路径是：先 `startWorkFlow` 拿到首个待办 `taskId`，再打开同一套 `submitVerify` 弹窗，由用户确认消息类型、附件、抄送、下一步审批人后调用 `completeTask`。MetaBiz 提交侧复用这一路径，并把该能力**并入 W2** 与待办联调同一迭代交付，避免列表提交与待办办理两套交互。
+列表「提交审批」今日只有确认框后直接 `workflowSubmit` → `startCompleteTask`（启动并自动办结首任务，消息类型写死站内信、无抄送、无弹窗选人）。本方案对齐请假等业务：先 `startWorkFlow` 拿到首个待办 `taskId`，再打开同一套 `submitVerify` 弹窗，由用户确认消息类型、附件、抄送、下一步审批人后调用 `completeTask`。列表提交**默认都开**该弹窗；本能力与 §6 待办联调在 **W2 同一迭代**交付。
 
 ### 8.1 复用方式
 
 前端 `MetaListPage`（及表单上的同名动作）对 `handlerKey=workflowSubmit`：确认后调用后端「仅启动」接口（新建或扩展现有 metabiz workflow API，内部调 `WorkflowService.startWorkFlow`，写入与今日相同的 `businessId`、`flowCode`、`variables`、`bizExt`，**不**再调 `startCompleteTask`），返回 `taskId`（及 `instanceId`）；随即 `submitVerify.openDialog(taskId)`，`task-variables` 传入本次变量快照。弹窗内逻辑全部沿用 `plus-ui-6.X-Vue/src/components/Process/submitVerify.vue`：`getTask` 取当前任务与 `buttonList`；`getNextNodeList`（`POST /workflow/task/getNextNodeList`，body 含 `taskId` 与 `variables`）得到下一步中间节点列表；用户点提交则 `completeTask`，body 含 `taskId`、`message`、`messageType`、`fileId`、`flowCopyList`、`assigneeMap`、`variables`。成功回调刷新列表。审批页办理继续直接 `openDialog(route.taskId)`，与请假编辑页一致。
 
-后端 `WorkflowSubmitActionHandler` 拆出「启动」与「启动并办结」两种用法：列表选人场景只启动；无弹窗必要且产品允许一键提交时，可保留 `startCompleteTask` 作为绑定级开关（默认走弹窗，见拍板）。状态回写仍只靠 `ProcessEvent`；`workflowGuard` 在首任务尚未 complete、实例已 `waiting` 时即按 W1 锁行。
+后端 `WorkflowSubmitActionHandler`（或并列 API）提供「仅启动」为主路径：列表/表单提交调用 `startWorkFlow` 后由前端打开 `submitVerify`。绑定级保留「一键 `startCompleteTask`」例外开关，**默认关闭**；仅显式开启时跳过弹窗、启动并自动办结首任务（消息类型仍按引擎默认站内信）。状态回写仍只靠 `ProcessEvent`；`workflowGuard` 在首任务尚未 complete、实例已 `waiting` 时即按 W1 锁行。
 
 ### 8.2 何时弹出选人、抄送、附件
 
@@ -297,5 +297,5 @@ MetaBiz 绑定配置页只维护 `variableFields` 白名单与字段存在性告
 
 ### 8.3 与 W2 的衔接
 
-§6 的待办联调、办理前自动 patch、撤销重提仍成立。本方案把「列表提交」从静默 `startCompleteTask` 改为「启动 + `submitVerify`」，与审批页共用弹窗，避免 W2 后再改交互。实施顺序建议与 W2 同一批次：先打通 `startWorkFlow` 返回给列表，再挂弹窗，最后做办理前 patch。
+§6 的待办联调、办理前自动 patch、撤销重提仍成立。列表提交从静默 `startCompleteTask` 改为默认「启动 + `submitVerify`」，与审批页共用弹窗，在 W2 同一迭代内按序落地：先打通 `startWorkFlow` 返回给列表，再挂弹窗，再做办理前 patch 与变量合并。
 
