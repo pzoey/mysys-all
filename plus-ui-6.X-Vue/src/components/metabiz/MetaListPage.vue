@@ -33,9 +33,17 @@
             <template v-else>{{ row[f.fieldCode] ?? '-' }}</template>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="120" align="center" fixed="right">
+        <el-table-column label="操作" width="220" align="center" fixed="right">
           <template #default="{ row }">
             <el-button v-hasPermi="[perm('edit')]" link type="primary" icon="Edit" @click="formHost?.openEdit(row[meta!.pkField])" />
+            <el-button
+              v-for="a in workflowActions"
+              :key="a.actionCode"
+              v-hasPermi="[perm(a.permSuffix || 'edit')]"
+              link
+              type="warning"
+              @click="runAction(a, row)"
+            >{{ a.actionName || a.actionCode }}</el-button>
             <el-button v-hasPermi="[perm('remove')]" link type="primary" icon="Delete" @click="handleDelete(row)" />
           </template>
         </el-table-column>
@@ -46,7 +54,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { delMetaRow, queryMeta } from '@/api/metabiz';
+import { delMetaRow, queryMeta, runMetaAction } from '@/api/metabiz';
 import { getMetaCached } from '@/api/metabiz/metaCache';
 import type { MetaDef, MetaField } from '@/api/metabiz/types';
 import MetaFormHost from './MetaFormHost.vue';
@@ -80,6 +88,17 @@ const listFields = computed(() => {
   return cols.map((c) => map[c]).filter(Boolean) as MetaField[];
 });
 const perm = (a: string) => `metabiz:${props.apiCode}:${a}`;
+const workflowActions = computed(() =>
+  (meta.value?.actions || []).filter((a) => a.handlerKey === 'workflowSubmit')
+);
+const runAction = async (a: any, row: any) => {
+  if (!meta.value) return;
+  await proxy?.$modal.confirm(`确认执行【${a.actionName || a.actionCode}】？`);
+  await runMetaAction(props.apiCode, a.actionCode, { id: row[meta.value.pkField], params: {} });
+  proxy?.$modal.msgSuccess('已提交');
+  await getList();
+};
+
 
 const optionsOf = (f: MetaField) => {
   try {

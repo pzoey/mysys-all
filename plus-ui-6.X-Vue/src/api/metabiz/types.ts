@@ -23,6 +23,8 @@ export interface MetaAction {
   actionCode: string;
   actionName: string;
   actionType?: string;
+  handlerKey?: string;
+  permSuffix?: string;
   extJson?: string;
 }
 

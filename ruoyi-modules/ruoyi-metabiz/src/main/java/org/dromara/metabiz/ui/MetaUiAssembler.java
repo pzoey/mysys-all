@@ -60,6 +60,9 @@ public class MetaUiAssembler {
             m.put("actionCode", a.getActionCode());
             m.put("actionName", a.getActionName());
             m.put("actionType", a.getActionType());
+            m.put("handlerKey", a.getHandlerKey());
+            m.put("permSuffix", a.getPermSuffix());
+            m.put("extJson", a.getExtJson());
             actions.add(m);
         }
         root.put("actions", actions);

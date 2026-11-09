@@ -1,0 +1,92 @@
+{
+  "version": "1",
+  "category": "1762300000000000103",
+  "flowCode": "wf_demo_approve",
+  "flowName": "工作流演示审批",
+  "formPath": "/metabiz/approve/index",
+  "formCustom": "N",
+  "modelValue": "CLASSICS",
+  "nodeList": [
+    {
+      "ext": "[]",
+      "nodeCode": "n_start",
+      "nodeName": "开始",
+      "nodeType": 0,
+      "nodeRatio": "0",
+      "coordinate": "200,200|200,200",
+      "formCustom": "N",
+      "skipList": [
+        {
+          "skipType": "PASS",
+          "coordinate": "220,200;310,200",
+          "nowNodeCode": "n_start",
+          "nextNodeCode": "n_apply"
+        }
+      ]
+    },
+    {
+      "ext": "[]",
+      "nodeCode": "n_apply",
+      "nodeName": "申请人",
+      "nodeType": 1,
+      "nodeRatio": "0",
+      "coordinate": "360,200|360,200",
+      "formCustom": "N",
+      "permissionFlag": "warmFlowInitiator",
+      "skipList": [
+        {
+          "skipType": "PASS",
+          "coordinate": "410,200;490,200",
+          "nowNodeCode": "n_apply",
+          "nextNodeCode": "n_l1"
+        }
+      ]
+    },
+    {
+      "ext": "[{\"code\":\"ButtonPermissionEnum\",\"value\":\"back,termination,copy,transfer,trust,file\"}]",
+      "nodeCode": "n_l1",
+      "nodeName": "一级审批",
+      "nodeType": 1,
+      "nodeRatio": "0",
+      "coordinate": "540,200|540,200",
+      "formCustom": "N",
+      "permissionFlag": "role:1761300000000000001",
+      "skipList": [
+        {
+          "skipType": "PASS",
+          "coordinate": "590,200;670,200",
+          "nowNodeCode": "n_l1",
+          "nextNodeCode": "n_l2"
+        }
+      ]
+    },
+    {
+      "ext": "[{\"code\":\"ButtonPermissionEnum\",\"value\":\"back,termination,copy,transfer,trust,file\"}]",
+      "nodeCode": "n_l2",
+      "nodeName": "二级审批",
+      "nodeType": 1,
+      "nodeRatio": "0",
+      "coordinate": "720,200|720,200",
+      "formCustom": "N",
+      "permissionFlag": "role:1761300000000000001",
+      "skipList": [
+        {
+          "skipType": "PASS",
+          "coordinate": "770,200;850,200",
+          "nowNodeCode": "n_l2",
+          "nextNodeCode": "n_end"
+        }
+      ]
+    },
+    {
+      "ext": "[]",
+      "nodeCode": "n_end",
+      "nodeName": "结束",
+      "nodeType": 2,
+      "nodeRatio": "0",
+      "coordinate": "900,200|900,200",
+      "formCustom": "N",
+      "skipList": []
+    }
+  ]
+}
