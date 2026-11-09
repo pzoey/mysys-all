@@ -104,6 +104,12 @@
             <artifactId>ruoyi-base</artifactId>
         </dependency>
 
+        <!-- ODM项目管理模块 -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>ruoyi-odm</artifactId>
+        </dependency>
+
         <!--  工作流模块  -->
         <dependency>
             <groupId>org.dromara</groupId>
