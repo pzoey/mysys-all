@@ -42,6 +42,11 @@ public class SysUserBo implements Serializable {
     private Long deptId;
 
     /**
+     * 是否包含子部门用户（仅查询时生效；默认 false，只查直属部门）
+     */
+    private Boolean includeChild;
+
+    /**
      * 用户账号
      */
     @Xss(message = "用户账号不能包含脚本字符")

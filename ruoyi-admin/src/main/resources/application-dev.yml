@@ -244,7 +244,7 @@ sms:
 --- # 三方授权
 justauth:
   # 前端外网访问地址
-  address: http://localhost:80
+  address: http://127.0.0.1:5777
   type:
     maxkey:
       # maxkey 服务器地址
@@ -323,3 +323,8 @@ justauth:
       client-id: 10**********6
       client-secret: 1f7d08**********5b7**********29e
       redirect-uri: ${justauth.address}/social-callback?source=gitea
+
+# 本机钉钉组织同步：钉钉根挂到美源
+dingtalk:
+  sync:
+    anchor-dept-id: 2119644341180985345

@@ -27,6 +27,7 @@ import org.dromara.system.dingtalk.support.DingTalkUserMatch.SocialRef;
 import org.dromara.system.domain.SysDept;
 import org.dromara.system.domain.SysDingtalkDept;
 import org.dromara.system.domain.SysDingtalkSyncLog;
+import org.dromara.system.domain.SysOss;
 import org.dromara.system.domain.SysRole;
 import org.dromara.system.domain.SysSocial;
 import org.dromara.system.domain.SysUser;
@@ -35,6 +36,7 @@ import org.dromara.system.domain.vo.SysDingtalkSyncLogVo;
 import org.dromara.system.mapper.SysDeptMapper;
 import org.dromara.system.mapper.SysDingtalkDeptMapper;
 import org.dromara.system.mapper.SysDingtalkSyncLogMapper;
+import org.dromara.system.mapper.SysOssMapper;
 import org.dromara.system.mapper.SysRoleMapper;
 import org.dromara.system.mapper.SysSocialMapper;
 import org.dromara.system.mapper.SysUserMapper;
@@ -99,6 +101,8 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
     private final SysUserRoleMapper userRoleMapper;
 
     private final SysRoleMapper roleMapper;
+
+    private final SysOssMapper ossMapper;
 
     private final SysDingtalkSyncLogMapper logMapper;
 
@@ -403,10 +407,7 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
             report.failUser(employee.display() + " 绑定的本地用户不存在");
             return;
         }
-        if (SystemConstants.SUPER_ADMIN_USER_ID.equals(user.getUserId())) {
-            report.skipUser("跳过超级管理员，未改写 " + employee.display());
-            return;
-        }
+        boolean superAdmin = SystemConstants.SUPER_ADMIN_USER_ID.equals(user.getUserId());
         SysSocial bound = findUserSocial(user.getUserId());
         if (bound != null && StringUtils.isNotBlank(employee.unionId) && StringUtils.isNotBlank(bound.getUnionId())
             && !employee.unionId.equals(bound.getUnionId())) {
@@ -418,7 +419,8 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
             report.failUser(employee.display() + " 的 unionId 已绑定其他用户");
             return;
         }
-        updateEmployee(user, employee, context, mobile);
+        // 超管允许合并钉钉资料与绑定，但不改登录名/密码，且保持启用
+        updateEmployee(user, employee, context, mobile, superAdmin, operatorId);
         saveSocial(bound, user.getUserId(), employee, operatorId);
         rememberLeader(employee, user.getUserId(), context);
         report.okUser();
@@ -442,6 +444,10 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
         user.setStatus(employee.active ? SystemConstants.NORMAL : SystemConstants.DISABLE);
         user.setDeptId(usableDept(primaryDept(employee, context)));
         user.setRemark(DingTalkAccounts.cut(employee.title, 500));
+        Long avatarId = ensureAvatarOss(null, employee.avatar, operatorId);
+        if (avatarId != null) {
+            user.setAvatar(avatarId);
+        }
         fillOperator(user, operatorId);
         userMapper.insert(user);
         grantDefaultRole(user.getUserId());
@@ -450,11 +456,15 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
         report.okUser();
     }
 
-    private void updateEmployee(SysUser user, EmployeeBuf employee, SyncContext context, String mobile) {
+    private void updateEmployee(SysUser user, EmployeeBuf employee, SyncContext context, String mobile, boolean protectSuperAdmin, Long operatorId) {
         SysUser patch = new SysUser();
         patch.setUserId(user.getUserId());
         patch.setNickName(displayName(employee));
-        patch.setStatus(employee.active ? SystemConstants.NORMAL : SystemConstants.DISABLE);
+        if (protectSuperAdmin) {
+            patch.setStatus(SystemConstants.NORMAL);
+        } else {
+            patch.setStatus(employee.active ? SystemConstants.NORMAL : SystemConstants.DISABLE);
+        }
         Long deptId = usableDept(primaryDept(employee, context));
         if (deptId != null) {
             patch.setDeptId(deptId);
@@ -469,6 +479,10 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
         String title = DingTalkAccounts.cut(employee.title, 500);
         if (title != null) {
             patch.setRemark(title);
+        }
+        Long avatarId = ensureAvatarOss(user.getAvatar(), employee.avatar, operatorId);
+        if (avatarId != null) {
+            patch.setAvatar(avatarId);
         }
         userMapper.updateById(patch);
         evictNickname(user.getUserId());
@@ -523,6 +537,89 @@ public class DingTalkOrgSyncServiceImpl implements IDingTalkOrgSyncService {
             social.setAvatar(avatar);
         }
         socialMapper.updateById(social);
+    }
+
+
+    /**
+     * 把钉钉头像外链登记进 sys_oss，再把 ossId 写到 sys_user.avatar。
+     * 本系统 avatar 字段是 Long（OSS 主键），不能直接存 URL；前端通过 OSS_ID_TO_URL 取 url。
+     * 当前默认 MinIO 未必可用，因此先落外链记录：matchingUrl 连不上存储时会回落库里的 url。
+     */
+    private Long ensureAvatarOss(Long currentAvatarId, String avatarUrl, Long operatorId) {
+        String url = DingTalkAccounts.cut(avatarUrl, 500);
+        if (StringUtils.isBlank(url)) {
+            return null;
+        }
+        try {
+            if (currentAvatarId != null) {
+                SysOss existing = ossMapper.selectById(currentAvatarId);
+                if (existing != null && url.equals(existing.getUrl())) {
+                    return existing.getOssId();
+                }
+                if (existing != null && isDingtalkManagedAvatar(existing)) {
+                    existing.setUrl(url);
+                    existing.setOriginalName(avatarOriginalName(url));
+                    existing.setFileSuffix(avatarSuffix(url));
+                    existing.setUpdateBy(operatorId);
+                    existing.setUpdateTime(LocalDateTime.now());
+                    ossMapper.updateById(existing);
+                    try {
+                        CacheUtils.evict(CacheNames.SYS_OSS, existing.getOssId());
+                    } catch (RuntimeException ignored) {
+                        // 缓存清理失败不影响同步
+                    }
+                    return existing.getOssId();
+                }
+            }
+            SysOss oss = new SysOss();
+            String suffix = avatarSuffix(url);
+            oss.setUrl(url);
+            oss.setFileSuffix(suffix);
+            oss.setOriginalName(avatarOriginalName(url));
+            oss.setFileName("dingtalk-avatar/" + System.currentTimeMillis() + "-"
+                + ThreadLocalRandom.current().nextInt(100000, 999999) + suffix);
+            // 复用默认配置键，便于后续 matchingUrl 读取策略；真正下载落盘需 MinIO 可用
+            oss.setService("minio");
+            oss.setExt1("{\"bizType\":\"dingtalk-avatar\"}");
+            fillOperator(oss, operatorId);
+            ossMapper.insert(oss);
+            return oss.getOssId();
+        } catch (RuntimeException ex) {
+            log.warn("同步钉钉头像失败 url={} err={}", url, ex.getMessage());
+            return null;
+        }
+    }
+
+    private boolean isDingtalkManagedAvatar(SysOss oss) {
+        return oss.getFileName() != null && oss.getFileName().startsWith("dingtalk-avatar/");
+    }
+
+    private String avatarSuffix(String url) {
+        String path = url;
+        int q = path.indexOf('?');
+        if (q >= 0) {
+            path = path.substring(0, q);
+        }
+        int dot = path.lastIndexOf('.');
+        int slash = path.lastIndexOf('/');
+        if (dot > slash && dot >= 0 && path.length() - dot <= 5) {
+            return path.substring(dot).toLowerCase();
+        }
+        return ".jpg";
+    }
+
+    private String avatarOriginalName(String url) {
+        String path = url;
+        int q = path.indexOf('?');
+        if (q >= 0) {
+            path = path.substring(0, q);
+        }
+        int slash = path.lastIndexOf('/');
+        String name = slash >= 0 ? path.substring(slash + 1) : path;
+        if (StringUtils.isBlank(name)) {
+            return "dingtalk-avatar.jpg";
+        }
+        return DingTalkAccounts.cut(name, 100);
     }
 
     private void grantDefaultRole(Long userId) {

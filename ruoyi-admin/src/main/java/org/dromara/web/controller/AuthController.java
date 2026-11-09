@@ -32,6 +32,7 @@ import org.dromara.system.domain.vo.SysClientVo;
 import org.dromara.system.service.ISysClientService;
 import org.dromara.system.service.ISysConfigService;
 import org.dromara.system.service.ISysSocialService;
+import org.dromara.web.domain.vo.LoginTenantVo;
 import org.dromara.web.domain.vo.LoginVo;
 import org.dromara.web.service.IAuthStrategy;
 import org.dromara.web.service.SysLoginService;
@@ -185,6 +186,18 @@ public class AuthController {
         }
         registerService.register(user);
         return R.ok();
+    }
+
+
+    /**
+     * 登录页租户列表（本仓库已移除多租户；固定返回未启用，兼容 plus-ui）。
+     */
+    @GetMapping("/tenant/list")
+    public R<LoginTenantVo> tenantList() {
+        LoginTenantVo result = new LoginTenantVo();
+        result.setTenantEnabled(false);
+        result.setVoList(List.of());
+        return R.ok(result);
     }
 
 }

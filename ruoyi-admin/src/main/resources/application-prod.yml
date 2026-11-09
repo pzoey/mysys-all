@@ -246,7 +246,7 @@ sms:
 --- # 三方授权
 justauth:
   # 前端外网访问地址
-  address: http://localhost:80
+  address: http://127.0.0.1:5777
   type:
     maxkey:
       # maxkey 服务器地址

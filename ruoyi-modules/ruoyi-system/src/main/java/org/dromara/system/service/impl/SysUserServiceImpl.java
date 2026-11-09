@@ -75,7 +75,12 @@ public class SysUserServiceImpl implements ISysUserService, UserService {
      */
     @Override
     public List<SysUserExportVo> selectUserExportList(SysUserBo user) {
-        List<Long> deptIds = ObjectUtil.isNotNull(user.getDeptId()) ? deptMapper.selectDeptAndChildById(user.getDeptId()) : null;
+        List<Long> deptIds = null;
+        if (ObjectUtil.isNotNull(user.getDeptId())) {
+            deptIds = Boolean.TRUE.equals(user.getIncludeChild())
+                ? deptMapper.selectDeptAndChildById(user.getDeptId())
+                : List.of(user.getDeptId());
+        }
         return userMapper.selectUserExportList(user, deptIds);
     }
 
@@ -96,8 +101,12 @@ public class SysUserServiceImpl implements ISysUserService, UserService {
             .likeIfText(SysUser::getPhoneNumber, user.getPhoneNumber())
             .betweenParams(SysUser::getCreateTime, params, "beginTime", "endTime")
             .and(ObjectUtil.isNotNull(user.getDeptId()), w -> {
-                List<Long> ids = deptMapper.selectDeptAndChildById(user.getDeptId());
-                w.in(SysUser::getDeptId, ids);
+                if (Boolean.TRUE.equals(user.getIncludeChild())) {
+                    List<Long> ids = deptMapper.selectDeptAndChildById(user.getDeptId());
+                    w.in(SysUser::getDeptId, ids);
+                } else {
+                    w.eq(SysUser::getDeptId, user.getDeptId());
+                }
             })
             .orderByAsc(SysUser::getUserId)
             .build();

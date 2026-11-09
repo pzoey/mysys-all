@@ -128,6 +128,8 @@ public class SysTaskAssigneeServiceImpl implements TaskAssigneeService {
         params.put("beginTime", taskQuery.getBeginTime());
         params.put("endTime", taskQuery.getEndTime());
         bo.setDeptId(Convert.toLong(taskQuery.getGroupId()));
+        // 任务选人按部门时仍包含子部门，与历史行为一致
+        bo.setIncludeChild(true);
         PageResult<SysUserVo> page = userService.selectPageUserList(bo, pageQuery);
         // 使用封装的字段映射方法进行转换
         List<TaskAssigneeDTO.TaskHandler> handlers = TaskAssigneeDTO.convertToHandlerList(page.getRows(),

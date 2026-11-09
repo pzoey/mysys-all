@@ -400,6 +400,7 @@ dingtalk:
     user-page-size: 100
     retry-delay-ms: 300
     # 钉钉根部门挂到哪个本地部门。不填则挂到 parent_id=0 的根部门下面，并为钉钉根部门单独建部门
-    # anchor-dept-id:
+    # 美源公司 dept_id，避免再挂到演示根下
+    anchor-dept-id: 2119644341180985345
     # 只对本次新建的用户授予该角色，不会授予超级管理员
     # default-role-id:
