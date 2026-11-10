@@ -209,5 +209,12 @@ const openFlowRecord = () => {
   approvalRecordRef.value?.init({ businessId: form.value.followId, instanceId: form.value.wfInstanceId });
 };
 const goBack = () => { router.push('/odm/follow'); };
-onMounted(loadDetail); watch(followId, (id, prev) => { if (id && id !== prev) loadDetail(); });
+onMounted(loadDetail);
+const boundFollowPath = route.path;
+const boundFollowId = followId.value;
+watch(followId, id => {
+  if (route.path !== boundFollowPath) return;
+  if (!id || id === boundFollowId) return;
+  loadDetail();
+});
 </script>

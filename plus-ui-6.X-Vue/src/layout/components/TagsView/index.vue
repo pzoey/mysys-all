@@ -105,6 +105,7 @@ import tab from '@/plugins/tab';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useTagsViewStore } from '@/store/modules/tagsView';
+import { TAGS_VIEW_LIMIT_MESSAGE } from '@/utils/tagsViewCache';
 import { getNormalPath } from '@/utils/ruoyi';
 import ScrollPane from './ScrollPane.vue';
 
@@ -121,6 +122,8 @@ const fullscreenModeClass = 'tags-fullscreen-mode';
 
 const route = useRoute();
 const router = useRouter();
+const lastAcceptedFullPath = ref(route.fullPath);
+let removeGuard: (() => void) | undefined;
 const settingsStore = useSettingsStore();
 const permissionStore = usePermissionStore();
 const tagsViewStore = useTagsViewStore();
@@ -133,7 +136,16 @@ const selectedDropdownTag = computed<RouteLocationNormalized | undefined>(() => 
 });
 
 watch(route, () => {
-  addTags();
+  const accepted = addTags();
+  if (!accepted) {
+    ElMessage.warning(TAGS_VIEW_LIMIT_MESSAGE);
+    const fallback = lastAcceptedFullPath.value;
+    if (fallback && fallback !== route.fullPath) {
+      router.replace(fallback).catch(() => {});
+    }
+    return;
+  }
+  lastAcceptedFullPath.value = route.fullPath;
   moveToCurrentTag();
 });
 
@@ -238,15 +250,17 @@ const initTags = () => {
       tagsViewStore.addAffixView(tag);
     }
   }
+  tagsViewStore.enforceCapacity(route.path);
 };
 
 const addTags = () => {
   if (typeof route.query.title === 'string') {
     route.meta.title = route.query.title;
   }
-  if (route.name) {
-    tagsViewStore.addView(route as RouteLocationNormalized);
+  if (!route.name) {
+    return true;
   }
+  return tagsViewStore.addView(route as RouteLocationNormalized);
 };
 
 const moveToCurrentTag = () => {
@@ -463,12 +477,21 @@ const handleScroll = () => {
 onMounted(() => {
   initTags();
   addTags();
+  lastAcceptedFullPath.value = route.fullPath;
+  removeGuard = router.beforeEach(to => {
+    if (tagsViewStore.willAccept(to)) {
+      return true;
+    }
+    ElMessage.warning(TAGS_VIEW_LIMIT_MESSAGE);
+    return false;
+  });
   updateArrowState();
   window.addEventListener('resize', handleResize);
   window.addEventListener('keydown', handleKeyDown);
 });
 
 onBeforeUnmount(() => {
+  removeGuard?.();
   exitFullscreenMode();
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('keydown', handleKeyDown);

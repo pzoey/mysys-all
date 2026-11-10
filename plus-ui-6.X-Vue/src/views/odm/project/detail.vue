@@ -198,5 +198,12 @@ onMounted(async () => {
   countryOptions.value = (await optionOdmCountry()).data || [];
   await loadDetail();
 });
-watch(() => route.params.projectId, () => loadDetail());
+const boundProjectPath = route.path;
+const boundProjectId = String(route.params.projectId ?? '');
+watch(() => route.params.projectId, id => {
+  if (route.path !== boundProjectPath) return;
+  const next = String(id ?? '');
+  if (!next || next === boundProjectId) return;
+  loadDetail();
+});
 </script>

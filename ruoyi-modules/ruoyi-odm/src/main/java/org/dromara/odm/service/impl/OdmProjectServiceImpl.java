@@ -2,6 +2,7 @@ package org.dromara.odm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
@@ -29,8 +30,10 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @RequiredArgsConstructor
 @Service
@@ -60,28 +63,82 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
         return vo;
     }
 
+    private static final Set<String> MANAGE_STATUS_VALUES = Set.of("1", "2", "3", "4", "5");
+
     @Override
     public PageResult<OdmProjectVo> queryPageList(OdmProjectBo bo, PageQuery pageQuery) {
-        Page<OdmProjectVo> result = baseMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        LambdaQueryWrapper<OdmProject> lqw = buildQueryWrapper(bo);
+        applySort(lqw, pageQuery);
+        Page<OdmProjectVo> result = baseMapper.selectVoPage(pageQuery.build(), lqw);
         return PageResult.build(result.getRecords(), result.getTotal());
     }
 
     @Override
     public List<OdmProjectVo> queryList(OdmProjectBo bo) {
-        return baseMapper.selectVoList(buildQueryWrapper(bo));
+        LambdaQueryWrapper<OdmProject> lqw = buildQueryWrapper(bo);
+        lqw.orderByDesc(OdmProject::getProjectId);
+        return baseMapper.selectVoList(lqw);
     }
 
     private LambdaQueryWrapper<OdmProject> buildQueryWrapper(OdmProjectBo bo) {
-        return Wrappers.<OdmProject>lambdaQuery()
-            .like(StringUtils.isNotBlank(bo.getProjectCode()), OdmProject::getProjectCode, bo.getProjectCode())
-            .like(StringUtils.isNotBlank(bo.getProjectName()), OdmProject::getProjectName, bo.getProjectName())
-            .like(StringUtils.isNotBlank(bo.getCustomerName()), OdmProject::getCustomerName, bo.getCustomerName())
-            .eq(bo.getCustomerId() != null, OdmProject::getCustomerId, bo.getCustomerId())
-            .eq(bo.getBrandId() != null, OdmProject::getBrandId, bo.getBrandId())
-            .eq(StringUtils.isNotBlank(bo.getProjectStage()), OdmProject::getProjectStage, bo.getProjectStage())
-            .eq(StringUtils.isNotBlank(bo.getManageStatus()), OdmProject::getManageStatus, bo.getManageStatus())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), OdmProject::getStatus, bo.getStatus())
-            .orderByDesc(OdmProject::getProjectId);
+        LambdaQueryWrapper<OdmProject> lqw = Wrappers.lambdaQuery();
+        applyText(lqw, bo.getProjectCodeMatch(), bo.getProjectCode(), OdmProject::getProjectCode);
+        applyText(lqw, bo.getProjectNameMatch(), bo.getProjectName(), OdmProject::getProjectName);
+        lqw.like(StringUtils.isNotBlank(bo.getCustomerName()), OdmProject::getCustomerName, bo.getCustomerName());
+        lqw.eq(bo.getCustomerId() != null, OdmProject::getCustomerId, bo.getCustomerId());
+        lqw.eq(bo.getBrandId() != null, OdmProject::getBrandId, bo.getBrandId());
+        lqw.eq(StringUtils.isNotBlank(bo.getProjectStage()), OdmProject::getProjectStage, bo.getProjectStage());
+        applyManageStatus(lqw, bo);
+        lqw.eq(StringUtils.isNotBlank(bo.getStatus()), OdmProject::getStatus, bo.getStatus());
+        if (StringUtils.isNotBlank(bo.getKeyword())) {
+            String keyword = bo.getKeyword().trim();
+            lqw.and(w -> w.like(OdmProject::getProjectCode, keyword)
+                .or().like(OdmProject::getProjectName, keyword)
+                .or().like(OdmProject::getCustomerName, keyword));
+        }
+        return lqw;
+    }
+
+    private void applyManageStatus(LambdaQueryWrapper<OdmProject> lqw, OdmProjectBo bo) {
+        if (StringUtils.isNotBlank(bo.getManageStatuses())) {
+            List<String> values = splitCsv(bo.getManageStatuses());
+            if (values.isEmpty()) {
+                return;
+            }
+            if (!MANAGE_STATUS_VALUES.containsAll(values)) {
+                throw new ServiceException("不支持的管理状态筛选");
+            }
+            lqw.in(OdmProject::getManageStatus, values);
+            return;
+        }
+        lqw.eq(StringUtils.isNotBlank(bo.getManageStatus()), OdmProject::getManageStatus, bo.getManageStatus());
+    }
+
+    private void applySort(LambdaQueryWrapper<OdmProject> lqw, PageQuery pageQuery) {
+        String column = pageQuery == null ? null : pageQuery.getOrderByColumn();
+        String direction = pageQuery == null ? null : pageQuery.getIsAsc();
+        if (pageQuery != null) {
+            pageQuery.setOrderByColumn(null);
+            pageQuery.setIsAsc(null);
+        }
+        if (StringUtils.isBlank(column)) {
+            lqw.orderByDesc(OdmProject::getProjectId);
+            return;
+        }
+        boolean asc = resolveAsc(direction);
+        switch (column) {
+            case "projectCode" -> lqw.orderBy(true, asc, OdmProject::getProjectCode);
+            case "projectName" -> lqw.orderBy(true, asc, OdmProject::getProjectName);
+            case "customerName" -> lqw.orderBy(true, asc, OdmProject::getCustomerName);
+            case "manageStatus" -> lqw.orderBy(true, asc, OdmProject::getManageStatus);
+            case "projectStage" -> lqw.orderBy(true, asc, OdmProject::getProjectStage);
+            case "projectId" -> lqw.orderBy(true, asc, OdmProject::getProjectId);
+            case "createTime" -> lqw.orderBy(true, asc, OdmProject::getCreateTime);
+            default -> throw new ServiceException("不支持的排序字段");
+        }
+        if (!"projectId".equals(column)) {
+            lqw.orderByDesc(OdmProject::getProjectId);
+        }
     }
 
     @Override
@@ -247,5 +304,39 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         return baseMapper.deleteByIds(ids) > 0;
+    }
+
+    private void applyText(LambdaQueryWrapper<OdmProject> lqw, String match, String value, SFunction<OdmProject, ?> column) {
+        if (StringUtils.isBlank(value)) {
+            return;
+        }
+        String text = value.trim();
+        if (StringUtils.isBlank(match) || "like".equals(match)) {
+            lqw.like(column, text);
+            return;
+        }
+        if ("eq".equals(match)) {
+            lqw.eq(column, text);
+            return;
+        }
+        throw new ServiceException("不支持的筛选操作符");
+    }
+
+    private List<String> splitCsv(String raw) {
+        return Arrays.stream(raw.split(",")).map(String::trim).filter(StringUtils::isNotBlank).distinct().toList();
+    }
+
+    private boolean resolveAsc(String direction) {
+        if (StringUtils.isBlank(direction)) {
+            throw new ServiceException("排序参数有误");
+        }
+        String normalized = direction.trim().toLowerCase();
+        if ("asc".equals(normalized) || "ascending".equals(normalized)) {
+            return true;
+        }
+        if ("desc".equals(normalized) || "descending".equals(normalized)) {
+            return false;
+        }
+        throw new ServiceException("排序参数有误");
     }
 }

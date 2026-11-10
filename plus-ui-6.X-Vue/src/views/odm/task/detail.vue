@@ -254,5 +254,13 @@ const submitAdvance = () => {
 const goBack = () => { router.push('/odm/task'); };
 const goFollow = (row: OdmFollowVO) => { router.push(`/odm/follow-detail/${row.followId}`); };
 const addFollow = () => { router.push({ path: '/odm/follow', query: { taskId: taskId.value, openAdd: '1' } }); };
-onMounted(loadDetail); watch(() => route.params.taskId, () => loadDetail());
+onMounted(loadDetail);
+const boundTaskPath = route.path;
+const boundTaskId = String(route.params.taskId ?? '');
+watch(() => route.params.taskId, id => {
+  if (route.path !== boundTaskPath) return;
+  const next = String(id ?? '');
+  if (!next || next === boundTaskId) return;
+  loadDetail();
+});
 </script>

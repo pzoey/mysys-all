@@ -41,12 +41,20 @@ export interface OdmProjectVO extends BaseEntity {
 
 export interface OdmProjectQuery extends PageQuery {
   projectCode?: string;
+  /** eq 等于，like 或空为包含 */
+  projectCodeMatch?: 'eq' | 'like';
   projectName?: string;
+  /** eq 等于，like 或空为包含 */
+  projectNameMatch?: 'eq' | 'like';
   customerName?: string;
   customerId?: string | number;
   brandId?: string | number;
   projectStage?: string;
   manageStatus?: string;
+  /** 管理状态多选，逗号分隔，仅允许 1-5 */
+  manageStatuses?: string;
+  /** 编号、名称、客户名称快照的包含搜索 */
+  keyword?: string;
   status?: string;
 }
 

@@ -22,8 +22,12 @@ public class OdmProjectBo implements Serializable {
     private Long projectId;
     @NotBlank(message = "项目编号不能为空", groups = {AddGroup.class, EditGroup.class})
     private String projectCode;
+    /** 查询：eq 等于，空或 like 为包含。不允许传入 SQL */
+    private String projectCodeMatch;
     @NotBlank(message = "项目名称不能为空", groups = {AddGroup.class, EditGroup.class})
     private String projectName;
+    /** 查询：eq 等于，空或 like 为包含。不允许传入 SQL */
+    private String projectNameMatch;
     private String projectDesc;
     private Long customerId;
     private String customerName;
@@ -35,6 +39,10 @@ public class OdmProjectBo implements Serializable {
     private Long ownerUserId;
     private String projectStage;
     private String manageStatus;
+    /** 查询：管理状态多选，逗号分隔，仅 1-5 */
+    private String manageStatuses;
+    /** 查询：项目编号、项目名称、客户名称快照 */
+    private String keyword;
     private String projectYear;
     private String currency;
     private Long salesCountryId;
