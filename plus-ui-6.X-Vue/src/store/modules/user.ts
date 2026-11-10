@@ -7,6 +7,7 @@ import type { RuoYiAjaxResult } from '@/utils/api-types';
 import { getInfo as getUserInfo, login as loginApi, logout as logoutApi } from '@/api/login';
 import defAva from '@/assets/images/profile.jpg';
 import { getToken, removeToken, setToken } from '@/utils/auth';
+import { useTagsViewStore } from './tagsView';
 
 export const useUserStore = defineStore('user', () => {
   const token = ref(getToken());
@@ -70,6 +71,7 @@ export const useUserStore = defineStore('user', () => {
     roles.value = [];
     permissions.value = [];
     removeToken();
+    useTagsViewStore().resetSession();
   };
 
   const setAvatar = (value: string) => {

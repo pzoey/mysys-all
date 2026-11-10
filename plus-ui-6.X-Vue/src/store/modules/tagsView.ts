@@ -1,6 +1,7 @@
 import type { LocationQuery, RouteLocationNormalized, RouteMeta } from 'vue-router';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { isCacheableRoute, resolveCacheName, TAGS_VIEW_MAX } from '@/utils/tagsViewCache';
 import { useSettingsStore } from './settings';
 
 const PERSIST_KEY = 'tags-view-visited';
@@ -80,9 +81,29 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     return cachedViews.value;
   };
 
+  const willAccept = (view: RouteLocationNormalized) => {
+    if (!view?.name) {
+      return true;
+    }
+    if (visitedViews.value.some((item: RouteLocationNormalized) => item.path === view.path)) {
+      return true;
+    }
+    if (view.meta?.affix) {
+      return true;
+    }
+    return visitedViews.value.length < TAGS_VIEW_MAX;
+  };
+
   const addView = (view: RouteLocationNormalized) => {
+    if (!view?.name) {
+      return true;
+    }
+    if (!willAccept(view)) {
+      return false;
+    }
     addVisitedView(view);
     addCachedView(view);
+    return true;
   };
 
   const addIframeView = (view: RouteLocationNormalized): void => {
@@ -104,7 +125,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   };
 
   const addAffixView = (view: RouteLocationNormalized): void => {
-    if (visitedViews.value.some((v: RouteLocationNormalized) => v.path === view.path)) return;
+    if (visitedViews.value.some((v: RouteLocationNormalized) => v.path === view.path)) {
+      addCachedView(view);
+      return;
+    }
     const insertIndex = visitedViews.value.findIndex(item => !item.meta?.affix);
     const normalizedView = normalizeVisitedView(view);
     if (insertIndex === -1) {
@@ -112,6 +136,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     } else {
       visitedViews.value.splice(insertIndex, 0, normalizedView);
     }
+    addCachedView(view);
   };
 
   const loadPersistedViews = (): void => {
@@ -135,6 +160,52 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     });
   };
 
+  /**
+   * 只在恢复持久化页签时收缩到上限，保留固定页签、当前页和较新的页签。
+   * 用户主动打开新页签时不允许走这里，避免静默关掉仍在使用的页面。
+   */
+  const enforceCapacity = (keepPath?: string) => {
+    const affix = visitedViews.value.filter(view => view.meta?.affix);
+    const rest = visitedViews.value.filter(view => !view.meta?.affix);
+    const keep = keepPath ? rest.filter(view => view.path === keepPath) : [];
+    const others = rest.filter(view => view.path !== keepPath);
+    const reserve = keepPath && keep.length === 0 ? 1 : 0;
+    const room = Math.max(TAGS_VIEW_MAX - affix.length - keep.length - reserve, 0);
+    const keptOthers = room > 0 ? others.slice(-room) : [];
+    const next = [...affix, ...keptOthers, ...keep];
+    if (next.length !== visitedViews.value.length) {
+      visitedViews.value = next;
+      saveVisitedViews(visitedViews.value);
+    }
+    rebuildCachedViews();
+  };
+
+  const rebuildCachedViews = () => {
+    const names: string[] = [];
+    visitedViews.value.forEach(view => {
+      if (!isCacheableRoute(view)) {
+        return;
+      }
+      const cacheName = resolveCacheName(view);
+      if (!names.includes(cacheName)) {
+        names.push(cacheName);
+      }
+    });
+    cachedViews.value = names;
+  };
+
+  const removeIframeByPath = (path?: string) => {
+    if (!path) {
+      return;
+    }
+    iframeViews.value = iframeViews.value.filter(item => item.path !== path);
+  };
+
+  const retainIframes = () => {
+    const paths = new Set(visitedViews.value.map(view => view.path));
+    iframeViews.value = iframeViews.value.filter(item => paths.has(item.path));
+  };
+
   const delView = (
     view: RouteLocationNormalized
   ): Promise<{
@@ -143,7 +214,8 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   }> => {
     return new Promise(resolve => {
       delVisitedView(view);
-      delCachedView(view);
+      removeIframeByPath(view.path);
+      rebuildCachedViews();
       resolve({
         visitedViews: visitedViews.value.slice() as RouteLocationNormalized[],
         cachedViews: [...cachedViews.value]
@@ -165,13 +237,14 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   };
 
   const delCachedView = (view?: RouteLocationNormalized): Promise<string[]> => {
-    let viewName = '';
-    if (view) {
-      viewName = view.name as string;
-    }
     return new Promise(resolve => {
-      const index = cachedViews.value.indexOf(viewName);
-      index > -1 && cachedViews.value.splice(index, 1);
+      if (!view) {
+        cachedViews.value = [];
+        resolve([]);
+        return;
+      }
+      const cacheName = resolveCacheName(view);
+      cachedViews.value = cachedViews.value.filter(name => name !== cacheName);
       resolve([...cachedViews.value]);
     });
   };
@@ -184,7 +257,8 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   }> => {
     return new Promise(resolve => {
       delOthersVisitedViews(view);
-      delOthersCachedViews(view);
+      retainIframes();
+      rebuildCachedViews();
       resolve({
         visitedViews: visitedViews.value.slice() as RouteLocationNormalized[],
         cachedViews: [...cachedViews.value]
@@ -202,26 +276,14 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     });
   };
 
-  const delOthersCachedViews = (view: RouteLocationNormalized): Promise<string[]> => {
-    const viewName = view.name as string;
-    return new Promise(resolve => {
-      const index = cachedViews.value.indexOf(viewName);
-      if (index > -1) {
-        cachedViews.value = cachedViews.value.slice(index, index + 1);
-      } else {
-        cachedViews.value = [];
-      }
-      resolve([...cachedViews.value]);
-    });
-  };
-
   const delAllViews = (): Promise<{
     visitedViews: RouteLocationNormalized[];
     cachedViews: string[];
   }> => {
     return new Promise(resolve => {
       delAllVisitedViews();
-      delAllCachedViews();
+      iframeViews.value = [];
+      rebuildCachedViews();
       resolve({
         visitedViews: visitedViews.value.slice() as RouteLocationNormalized[],
         cachedViews: [...cachedViews.value]
@@ -252,6 +314,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
       }
     }
     saveVisitedViews(visitedViews.value);
+    rebuildCachedViews();
   };
 
   const delRightTags = (view: RouteLocationNormalized): Promise<RouteLocationNormalized[]> => {
@@ -262,15 +325,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
         return;
       }
       visitedViews.value = visitedViews.value.filter((item: RouteLocationNormalized, idx: number) => {
-        if (idx <= index || (item.meta && item.meta.affix)) {
-          return true;
-        }
-        const i = cachedViews.value.indexOf(item.name as string);
-        if (i > -1) {
-          cachedViews.value.splice(i, 1);
-        }
-        return false;
+        return idx <= index || !!item.meta?.affix;
       });
+      retainIframes();
+      rebuildCachedViews();
       saveVisitedViews(visitedViews.value);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
@@ -284,27 +342,31 @@ export const useTagsViewStore = defineStore('tagsView', () => {
         return;
       }
       visitedViews.value = visitedViews.value.filter((item: RouteLocationNormalized, idx: number) => {
-        if (idx >= index || (item.meta && item.meta.affix)) {
-          return true;
-        }
-        const i = cachedViews.value.indexOf(item.name as string);
-        if (i > -1) {
-          cachedViews.value.splice(i, 1);
-        }
-        return false;
+        return idx >= index || !!item.meta?.affix;
       });
+      retainIframes();
+      rebuildCachedViews();
       saveVisitedViews(visitedViews.value);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
   };
 
   const addCachedView = (view: RouteLocationNormalized): void => {
-    const viewName = view.name as string;
-    if (!viewName) return;
-    if (cachedViews.value.includes(viewName)) return;
-    if (!view.meta?.noCache) {
-      cachedViews.value.push(viewName);
+    if (!isCacheableRoute(view)) {
+      return;
     }
+    const cacheName = resolveCacheName(view);
+    if (!cacheName || cachedViews.value.includes(cacheName)) {
+      return;
+    }
+    cachedViews.value.push(cacheName);
+  };
+
+  const resetSession = () => {
+    visitedViews.value = [];
+    cachedViews.value = [];
+    iframeViews.value = [];
+    clearVisitedViews();
   };
 
   return {
@@ -322,7 +384,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     delVisitedView,
     delCachedView,
     updateVisitedView,
+    willAccept,
     addView,
+    enforceCapacity,
+    resetSession,
     delView,
     delAllViews,
     delAllVisitedViews,

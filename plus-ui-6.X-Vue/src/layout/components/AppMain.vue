@@ -1,11 +1,23 @@
 <template>
   <section class="app-main">
-    <router-view v-slot="{ Component, route }">
-      <transition :enter-active-class="animate" mode="out-in">
-        <keep-alive :include="tagsViewStore.cachedViews">
-          <component :is="Component" v-if="!route.meta.link" :key="route.path" />
+    <router-view v-slot="{ Component, route: viewRoute }">
+      <div class="app-view-root">
+        <!-- KeepAlive 必须稳定挂载，不能再被 transition mode=out-in 整棵拆掉 -->
+        <keep-alive :include="tagsViewStore.cachedViews" :max="TAGS_VIEW_MAX">
+          <component
+            :is="Component"
+            v-if="Component && !viewRoute.meta.link && isCacheableRoute(viewRoute)"
+            :key="resolveCacheKey(viewRoute)"
+          />
         </keep-alive>
-      </transition>
+        <transition
+          v-if="Component && !viewRoute.meta.link && !isCacheableRoute(viewRoute)"
+          :enter-active-class="animate"
+          mode="out-in"
+        >
+          <component :is="Component" :key="viewRoute.fullPath" />
+        </transition>
+      </div>
     </router-view>
     <iframe-toggle />
   </section>
@@ -16,6 +28,7 @@ import animateConfig from '@/animate';
 import { useFullHeightTable } from '@/hooks/table/useFullHeightTable';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useTagsViewStore } from '@/store/modules/tagsView';
+import { isCacheableRoute, resolveCacheKey, TAGS_VIEW_MAX } from '@/utils/tagsViewCache';
 import IframeToggle from './IframeToggle/index.vue';
 
 const route = useRoute();
@@ -62,6 +75,11 @@ function addIframe() {
     background: var(--el-bg-color);
     overflow-y: auto;
   }
+}
+
+.app-view-root {
+  width: 100%;
+  min-height: inherit;
 }
 
 .app-main:not(.with-fixed-header) {

@@ -1,4 +1,5 @@
-import type { RouteLocationMatched, RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
+import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
+import { nextTick } from 'vue';
 import router from '@/router';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 
@@ -8,40 +9,23 @@ export default {
    * @param obj 标签对象
    */
   async refreshPage(obj?: RouteLocationNormalized): Promise<void> {
-    const { path, query, matched } = router.currentRoute.value;
-    // 防止在重定向过程中重复刷新
-    if (path.startsWith('/redirect/')) {
+    const current = router.currentRoute.value;
+    if (current.path.startsWith('/redirect/')) {
       return Promise.resolve();
     }
-    if (obj === undefined) {
-      matched.forEach((m: RouteLocationMatched) => {
-        if (m.components && m.components.default && m.components.default.name) {
-          if (!['Layout', 'ParentView'].includes(m.components.default.name)) {
-            obj = {
-              name: m.components.default.name,
-              path: path,
-              query: query,
-              matched: undefined,
-              fullPath: undefined,
-              hash: undefined,
-              params: undefined,
-              redirectedFrom: undefined,
-              meta: undefined
-            };
-          }
-        }
-      });
-    }
-    let query1: undefined | {} = {};
-    let path1: undefined | string = '';
-    if (obj) {
-      query1 = obj.query;
-      path1 = obj.path;
-    }
-    await useTagsViewStore().delCachedView(obj);
+    const target = {
+      ...current,
+      ...obj,
+      name: obj?.name || current.name,
+      path: obj?.path || current.path,
+      params: obj?.params && Object.keys(obj.params).length ? obj.params : current.params,
+      meta: obj?.meta || current.meta
+    } as RouteLocationNormalized;
+    await useTagsViewStore().delCachedView(target);
+    await nextTick();
     await router.replace({
-      path: '/redirect' + path1,
-      query: query1
+      path: '/redirect' + current.path,
+      query: current.query
     });
   },
   // 关闭当前tab页签，打开新页签

@@ -151,5 +151,12 @@ const save = () => {
 };
 const goBack = () => { router.push('/odm/order-demand'); };
 onMounted(loadDetail);
-watch(() => route.params.demandId, () => loadDetail());
+const boundDemandPath = route.path;
+const boundDemandId = String(route.params.demandId ?? '');
+watch(() => route.params.demandId, id => {
+  if (route.path !== boundDemandPath) return;
+  const next = String(id ?? '');
+  if (!next || next === boundDemandId) return;
+  loadDetail();
+});
 </script>

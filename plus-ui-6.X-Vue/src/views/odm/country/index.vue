@@ -1,39 +1,32 @@
 <template>
   <div class="p-2">
-    <el-card shadow="hover" class="mb-[10px]">
-      <el-form :model="queryParams" :inline="true">
-        <el-form-item label="编码"><el-input v-model="queryParams.countryCode" clearable @keyup.enter="handleQuery" /></el-form-item>
-        <el-form-item label="名称"><el-input v-model="queryParams.countryName" clearable @keyup.enter="handleQuery" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-          <el-button icon="Refresh" @click="() => { queryParams = { pageNum: 1, pageSize: 10 }; getList(); }">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-    <el-card shadow="hover">
-      <template #header>
+    <div class="odm-grid-page__head">
+      <h2 class="odm-grid-page__title">国家</h2>
+      <div>
         <el-button v-hasPermi="['odm:country:add']" type="primary" plain icon="Plus" @click="handleAdd">新增</el-button>
         <el-button v-hasPermi="['odm:country:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">删除</el-button>
+      </div>
+    </div>
+    <BizDataGrid
+      ref="gridRef"
+      column-storage-key="odm-country"
+      keyword-placeholder="搜索编码、名称、英文名"
+      row-key="countryId"
+      :columns="columns"
+      :data="dataList"
+      :loading="loading"
+      :total="total"
+      @query="loadList"
+      @selection-change="onSel"
+    >
+      <template #status="{ row }">
+        <el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
       </template>
-      <el-table v-loading="loading" border :data="dataList" @selection-change="onSel">
-        <el-table-column type="selection" width="50" align="center" />
-        <el-table-column label="编码" prop="countryCode" min-width="100" />
-        <el-table-column label="名称" prop="countryName" min-width="120" />
-        <el-table-column label="英文名" prop="countryNameEn" min-width="120" />
-        <el-table-column label="区号" prop="phoneCode" width="90" />
-        <el-table-column label="排序" prop="orderNum" width="80" align="center" />
-        <el-table-column label="状态" width="90" align="center">
-          <template #default="{ row }"><el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button v-hasPermi="['odm:country:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
-            <el-button v-hasPermi="['odm:country:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
-      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-    </el-card>
+      <template #actions="{ row }">
+        <el-button v-hasPermi="['odm:country:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
+        <el-button v-hasPermi="['odm:country:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
+      </template>
+    </BizDataGrid>
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="560px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="编码" prop="countryCode"><el-input v-model="form.countryCode" /></el-form-item>
@@ -52,22 +45,81 @@
   </div>
 </template>
 <script setup lang="ts" name="OdmCountry">
+import BizDataGrid from '@/components/BizDataGrid/index.vue';
+import type { BizGridColumn, GridQueryState } from '@/components/BizDataGrid/types';
+import { useGridRequest } from '@/hooks/table/useGridQuery';
 import { addOdmCountry, delOdmCountry, getOdmCountry, listOdmCountry, updateOdmCountry } from '@/api/odm/country';
 import type { OdmCountryForm, OdmCountryQuery, OdmCountryVO } from '@/api/odm/country/types';
+
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const loading = ref(true); const total = ref(0); const dataList = ref<OdmCountryVO[]>([]);
-const ids = ref<Array<string | number>>([]); const multiple = ref(true); const formRef = ref<ElFormInstance>();
+const gridRef = ref<{ refresh: () => void }>();
+const ids = ref<Array<string | number>>([]);
+const multiple = ref(true);
+const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const initForm: OdmCountryForm = { countryCode: '', countryName: '', orderNum: 0, status: '0' };
 const form = ref<OdmCountryForm>({ ...initForm });
-let queryParams = reactive<OdmCountryQuery>({ pageNum: 1, pageSize: 10 });
 const rules = { countryCode: [{ required: true, message: '编码不能为空', trigger: 'blur' }], countryName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
-const getList = async () => { loading.value = true; const res = await listOdmCountry(queryParams); dataList.value = res.data.rows; total.value = res.data.total; loading.value = false; };
-const handleQuery = () => { queryParams.pageNum = 1; getList(); };
+const statusOptions = [
+  { label: '正常', value: '0' },
+  { label: '停用', value: '1' }
+];
+const columns = computed<BizGridColumn[]>(() => [
+  { field: 'countryCode', title: '编码', minWidth: 120, sortable: true, filterable: true, filterType: 'text', operators: ['contains', 'eq'] },
+  { field: 'countryName', title: '名称', minWidth: 140, sortable: true, filterable: true, filterType: 'text', operators: ['contains', 'eq'] },
+  { field: 'countryNameEn', title: '英文名', minWidth: 140, sortable: true },
+  { field: 'phoneCode', title: '区号', width: 100 },
+  { field: 'orderNum', title: '排序', width: 90, align: 'center', sortable: true },
+  { field: 'status', title: '状态', width: 110, align: 'center', sortable: true, filterable: true, filterType: 'enum', options: statusOptions, slot: 'status' }
+]);
+
+const toCountryQuery = (state: GridQueryState): OdmCountryQuery => {
+  const query: OdmCountryQuery = {
+    pageNum: state.pageNum,
+    pageSize: state.pageSize,
+    keyword: state.keyword
+  };
+  if (state.sort) {
+    query.orderByColumn = state.sort.field;
+    query.isAsc = state.sort.order;
+  }
+  state.filters.forEach(filter => {
+    if (filter.field === 'countryCode') {
+      query.countryCode = String(filter.value ?? '');
+      query.countryCodeMatch = filter.operator === 'eq' ? 'eq' : 'like';
+    } else if (filter.field === 'countryName') {
+      query.countryName = String(filter.value ?? '');
+      query.countryNameMatch = filter.operator === 'eq' ? 'eq' : 'like';
+    } else if (filter.field === 'status') {
+      const values = Array.isArray(filter.value) ? filter.value : [filter.value];
+      query.statuses = values.map(item => String(item)).filter(Boolean).join(',');
+    }
+  });
+  return query;
+};
+
+const { rows: dataList, total, loading, load } = useGridRequest<OdmCountryVO>(async state => {
+  const res = await listOdmCountry(toCountryQuery(state));
+  return { rows: res.data?.rows || [], total: res.data?.total || 0 };
+});
+const loadList = (state: GridQueryState) => load(state);
 const onSel = (sel: OdmCountryVO[]) => { ids.value = sel.map((i) => i.countryId); multiple.value = !sel.length; };
 const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; dialog.title = '新增国家'; };
 const handleUpdate = async (row: OdmCountryVO) => { const res = await getOdmCountry(row.countryId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改国家'; };
-const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.countryId) await updateOdmCountry(form.value); else await addOdmCountry(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; await getList(); }); };
-const handleDelete = async (row?: OdmCountryVO) => { const delIds = row?.countryId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmCountry(delIds); proxy?.$modal.msgSuccess('删除成功'); await getList(); };
-onMounted(getList);
+const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.countryId) await updateOdmCountry(form.value); else await addOdmCountry(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; gridRef.value?.refresh(); }); };
+const handleDelete = async (row?: OdmCountryVO) => { const delIds = row?.countryId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmCountry(delIds); proxy?.$modal.msgSuccess('删除成功'); gridRef.value?.refresh(); };
 </script>
+
+<style scoped>
+.odm-grid-page__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.odm-grid-page__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+</style>

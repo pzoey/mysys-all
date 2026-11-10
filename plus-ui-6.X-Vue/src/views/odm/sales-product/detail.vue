@@ -224,5 +224,12 @@ const handleCopy = async () => {
 };
 const goBack = () => { router.push('/odm/sales-product'); };
 onMounted(loadDetail);
-watch(() => route.params.productId, () => loadDetail());
+const boundProductPath = route.path;
+const boundProductId = String(route.params.productId ?? '');
+watch(() => route.params.productId, id => {
+  if (route.path !== boundProductPath) return;
+  const next = String(id ?? '');
+  if (!next || next === boundProductId) return;
+  loadDetail();
+});
 </script>
