@@ -14,6 +14,7 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.redis.annotation.RepeatSubmit;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.odm.domain.bo.OdmTaskFollowBo;
+import org.dromara.odm.domain.vo.OdmFollowWorkflowMigrateVo;
 import org.dromara.odm.domain.vo.OdmTaskFollowVo;
 import org.dromara.odm.service.IOdmTaskFollowService;
 import org.dromara.odm.util.OdmAudit;
@@ -144,6 +145,14 @@ public class OdmTaskFollowController extends BaseController {
             kv("execStatus", before == null ? null : before.getExecStatus()),
             kv("execStatus", "6"));
         return toAjax(ok);
+    }
+
+
+    @SaCheckPermission("odm:follow:migrate")
+    @Log(title = "ODM-跟进-历史流程迁移", businessType = BusinessType.UPDATE)
+    @PostMapping("/migrateWorkflow")
+    public R<OdmFollowWorkflowMigrateVo> migrateWorkflow() {
+        return R.ok(followService.migrateWorkflow());
     }
 
     @SaCheckPermission("odm:follow:remove")

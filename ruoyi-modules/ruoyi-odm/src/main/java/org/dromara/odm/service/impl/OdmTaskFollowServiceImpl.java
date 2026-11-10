@@ -19,7 +19,20 @@ import org.dromara.odm.domain.OdmBizParty;
 import org.dromara.odm.mapper.OdmBizPartyMapper;
 import org.dromara.odm.mapper.OdmTaskFollowMapper;
 import org.dromara.odm.mapper.OdmTaskMapper;
+import org.dromara.odm.domain.OdmOrderDemand;
+import org.dromara.odm.domain.OdmSalesProduct;
+import org.dromara.odm.domain.OdmSalesProductTier;
+import org.dromara.odm.mapper.OdmOrderDemandMapper;
+import org.dromara.odm.mapper.OdmSalesProductMapper;
+import org.dromara.odm.mapper.OdmSalesProductTierMapper;
+import org.dromara.odm.util.OdmSalesPriceRules;
+import org.dromara.odm.util.OdmSalesPriceRules.Tier;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Objects;
+import org.dromara.odm.domain.vo.OdmFollowWorkflowMigrateVo;
 import org.dromara.odm.service.IOdmTaskFollowService;
+import org.dromara.odm.workflow.OdmFollowWorkflowHelper;
 import org.dromara.odm.util.OdmAudit;
 import org.dromara.odm.util.OdmOverdueUtils;
 import java.time.LocalDateTime;
@@ -27,6 +40,7 @@ import java.time.LocalDate;
 import org.dromara.odm.util.OdmFollowMatrix;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -42,11 +56,16 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
     private final OdmBizPartyMapper partyMapper;
     private final OdmTaskMapper taskMapper;
     private final OdmProjectMapper projectMapper;
+    private final OdmSalesProductMapper salesProductMapper;
+    private final OdmSalesProductTierMapper salesProductTierMapper;
+    private final OdmOrderDemandMapper orderDemandMapper;
+    private final OdmFollowWorkflowHelper followWorkflowHelper;
 
     @Override
     public OdmTaskFollowVo queryById(Long id) {
         OdmTaskFollowVo vo = followMapper.selectVoById(id);
         fillRefs(List.of(vo));
+        fillReferences(vo);
         return vo;
     }
 
@@ -152,6 +171,7 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(OdmTaskFollowBo bo) {
         return createInternal(bo, false);
     }
@@ -192,6 +212,7 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
         if (add.getOwnerUserId() == null) add.setOwnerUserId(task.getOwnerUserId());
         if (add.getAcceptUserId() == null) add.setAcceptUserId(task.getAcceptUserId() != null ? task.getAcceptUserId() : LoginHelper.getUserId());
         if (add.getMainUserId() == null) add.setMainUserId(task.getOwnerUserId());
+        applyFollowReferences(add, task, true, null);
         boolean flag = followMapper.insert(add) > 0;
         if (flag) {
             bo.setFollowId(add.getFollowId());
@@ -199,11 +220,13 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
             upsertParty("follow", add.getFollowId(), "owner", add.getOwnerUserId());
             upsertParty("follow", add.getFollowId(), "executor", add.getMainUserId());
             upsertParty("follow", add.getFollowId(), "acceptor", add.getAcceptUserId());
+            followWorkflowHelper.startForFollow(add, false);
         }
         return flag;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(OdmTaskFollowBo bo) {
         OdmTask task = taskMapper.selectById(bo.getTaskId());
         if (task == null) throw new ServiceException("所属线索任务不存在");
@@ -213,7 +236,23 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
         if (StringUtils.isBlank(bo.getTaskCode())) bo.setTaskCode(task.getTaskCode());
         if (StringUtils.isBlank(bo.getTaskName())) bo.setTaskName(task.getTaskName());
         if (StringUtils.isBlank(bo.getProjectCode())) bo.setProjectCode(task.getProjectCode());
-        return followMapper.updateById(MapstructUtils.convert(bo, OdmTaskFollow.class)) > 0;
+        OdmTaskFollow db = requireFollow(bo.getFollowId());
+        Long oldMain = db.getMainUserId();
+        Long oldAccept = db.getAcceptUserId();
+        OdmTaskFollow update = MapstructUtils.convert(bo, OdmTaskFollow.class);
+        applyFollowReferences(update, task, false, db);
+        boolean ok = followMapper.updateById(update) > 0;
+        if (ok) {
+            OdmTaskFollow latest = followMapper.selectById(db.getFollowId());
+            if (latest != null) {
+                upsertParty("follow", latest.getFollowId(), "executor", latest.getMainUserId());
+                upsertParty("follow", latest.getFollowId(), "acceptor", latest.getAcceptUserId());
+                if (!Objects.equals(oldMain, latest.getMainUserId()) || !Objects.equals(oldAccept, latest.getAcceptUserId())) {
+                    followWorkflowHelper.syncAssignees(latest);
+                }
+            }
+        }
+        return ok;
     }
 
     @Override
@@ -232,6 +271,7 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean advanceCreate(OdmTaskFollowBo bo) {
         return createInternal(bo, true);
     }
@@ -253,20 +293,19 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean submitAccept(Long followId) {
         OdmTaskFollow db = requireFollow(followId);
         assertNotFrozen(db);
         if (!"2".equals(db.getExecStatus())) {
             throw new ServiceException("仅执行中可提交验收");
         }
-        db.setExecStatus("3");
-        db.setCompleteDate(LocalDate.now());
-        db.setAcceptResult(null);
-        db.setAcceptTime(null);
-        return followMapper.updateById(db) > 0;
+        followWorkflowHelper.completeCurrentNode(db, OdmFollowWorkflowHelper.NODE_EXECUTE, "提交验收", null);
+        return true;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean accept(Long followId, boolean pass, String note) {
         OdmTaskFollow db = requireFollow(followId);
         assertNotFrozen(db);
@@ -274,27 +313,43 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
             throw new ServiceException("仅待验收/验收中可验收");
         }
         if (pass) {
-            db.setExecStatus("5");
-            db.setAcceptResult("1");
-            db.setAcceptTime(LocalDateTime.now());
-            if (StringUtils.isNotBlank(note)) db.setConfirmNote(note);
+            if (StringUtils.isNotBlank(note)) {
+                db.setConfirmNote(note);
+                followMapper.updateById(db);
+            }
+            followWorkflowHelper.completeCurrentNode(db, OdmFollowWorkflowHelper.NODE_ACCEPT, note, null);
         } else {
-            db.setExecStatus("2");
-            db.setAcceptResult("2");
-            db.setAcceptTime(null);
-            db.setRejectNote(note);
+            if (StringUtils.isNotBlank(note)) {
+                db.setRejectNote(note);
+                followMapper.updateById(db);
+            }
+            followWorkflowHelper.rejectToExecute(db, note);
         }
-        return followMapper.updateById(db) > 0;
+        return true;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean cancel(Long followId) {
         OdmTaskFollow db = requireFollow(followId);
         if ("5".equals(db.getExecStatus()) || "6".equals(db.getExecStatus())) {
             throw new ServiceException("终态不可取消");
         }
-        db.setExecStatus("6");
-        return followMapper.updateById(db) > 0;
+        followWorkflowHelper.cancelProcess(db, "取消跟进");
+        OdmTaskFollow latest = followMapper.selectById(followId);
+        if (latest == null) {
+            throw new ServiceException("跟进不存在");
+        }
+        if (!"6".equals(latest.getExecStatus())) {
+            latest.setExecStatus("6");
+            followMapper.updateById(latest);
+        }
+        return true;
+    }
+
+    @Override
+    public OdmFollowWorkflowMigrateVo migrateWorkflow() {
+        return followWorkflowHelper.migrateAll();
     }
 
     private OdmTaskFollow requireFollow(Long followId) {
@@ -328,4 +383,105 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
         p.setUserId(userId);
         partyMapper.insert(p);
     }
+
+    private void applyFollowReferences(OdmTaskFollow follow, OdmTask task, boolean creating, OdmTaskFollow db) {
+        if (!"2".equals(follow.getFollowType())) {
+            if (creating) {
+                follow.setSalesProductId(null);
+            } else if (db != null) {
+                follow.setSalesProductId(db.getSalesProductId());
+            }
+        } else if (follow.getSalesProductId() != null) {
+            OdmSalesProduct product = salesProductMapper.selectById(follow.getSalesProductId());
+            if (product == null) {
+                throw new ServiceException("引用的销售商品不存在");
+            }
+            if (!task.getTaskId().equals(product.getTaskId())) {
+                throw new ServiceException("销售商品不属于当前线索任务");
+            }
+            boolean sameAsDb = db != null && follow.getSalesProductId().equals(db.getSalesProductId());
+            if (!sameAsDb && !"1".equals(product.getIsEffective())) {
+                throw new ServiceException("报价跟进只能引用当前有效的销售商品版本");
+            }
+        }
+        if (!"4".equals(follow.getFollowType())) {
+            if (creating) {
+                follow.setOrderDemandId(null);
+            } else if (db != null) {
+                follow.setOrderDemandId(db.getOrderDemandId());
+            }
+        } else if (follow.getOrderDemandId() != null) {
+            OdmOrderDemand demand = orderDemandMapper.selectById(follow.getOrderDemandId());
+            if (demand == null) {
+                throw new ServiceException("引用的订单需求不存在");
+            }
+            if (!task.getTaskId().equals(demand.getTaskId())) {
+                throw new ServiceException("订单需求不属于当前线索任务");
+            }
+            // 新单不从跟进表单写入 PO/数量/日期，改由订单需求对象承担。
+            follow.setOrderPoNum(null);
+            follow.setOrderQty(null);
+            follow.setOrderDate(null);
+            follow.setRequestDeliveryDate(null);
+            if (!creating && db != null) {
+                follow.setOrderPoNum(db.getOrderPoNum());
+                follow.setOrderQty(db.getOrderQty());
+                follow.setOrderDate(db.getOrderDate());
+                follow.setRequestDeliveryDate(db.getRequestDeliveryDate());
+            }
+        }
+    }
+
+    private void fillReferences(OdmTaskFollowVo vo) {
+        if (vo == null) {
+            return;
+        }
+        if (vo.getSalesProductId() != null) {
+            OdmSalesProduct product = salesProductMapper.selectById(vo.getSalesProductId());
+            if (product != null) {
+                vo.setSalesProductCode(product.getProductCode());
+                vo.setSalesProductName(product.getProductName());
+                vo.setSalesProductVersionNo(product.getVersionNo());
+            }
+        }
+        if (vo.getOrderDemandId() != null) {
+            OdmOrderDemand demand = orderDemandMapper.selectById(vo.getOrderDemandId());
+            if (demand != null) {
+                vo.setOrderDemandCode(demand.getDemandCode());
+                vo.setOrderDemandPoNum(demand.getPoNum());
+                vo.setOrderDemandQty(demand.getTotalQty());
+                vo.setOrderDemandAmount(demand.getTotalAmount());
+                vo.setOrderDemandOrderDate(demand.getOrderDate());
+                vo.setOrderDemandDeliveryDate(demand.getRequestDeliveryDate());
+                vo.setOrderDemandCurrency(demand.getCurrency());
+            }
+        }
+        if ("2".equals(vo.getFollowType()) && vo.getPreOrderQty() != null && vo.getTaskId() != null) {
+            OdmSalesProduct effective = salesProductMapper.selectOne(Wrappers.<OdmSalesProduct>lambdaQuery()
+                .eq(OdmSalesProduct::getTaskId, vo.getTaskId())
+                .eq(OdmSalesProduct::getIsEffective, "1")
+                .last("LIMIT 1"));
+            if (effective != null) {
+                vo.setQuoteEffectiveProductName(effective.getProductName());
+                vo.setQuoteEffectiveVersionNo(effective.getVersionNo());
+                try {
+                    List<OdmSalesProductTier> dbTiers = salesProductTierMapper.selectList(Wrappers.<OdmSalesProductTier>lambdaQuery()
+                        .eq(OdmSalesProductTier::getProductId, effective.getProductId())
+                        .orderByAsc(OdmSalesProductTier::getQtyFrom));
+                    List<Tier> tiers = new ArrayList<>();
+                    for (OdmSalesProductTier t : dbTiers) {
+                        tiers.add(new Tier(t.getQtyFrom(), t.getQtyTo(), t.getUnitPrice()));
+                    }
+                    Tier hit = OdmSalesPriceRules.match(vo.getPreOrderQty(), effective.getMoq(), tiers);
+                    vo.setQuoteTierQtyFrom(hit.qtyFrom);
+                    vo.setQuoteTierQtyTo(hit.qtyTo);
+                    vo.setQuoteTierUnitPrice(hit.unitPrice);
+                    vo.setQuoteCompareHint("预计数量按当前有效版本命中档价，本次报价仍由报价人填写；不自动改任务确认价和客户确认。");
+                } catch (ServiceException ex) {
+                    vo.setQuoteCompareHint(ex.getMessage());
+                }
+            }
+        }
+    }
+
 }

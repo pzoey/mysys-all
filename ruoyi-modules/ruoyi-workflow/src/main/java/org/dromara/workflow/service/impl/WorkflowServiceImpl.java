@@ -1,14 +1,21 @@
 package org.dromara.workflow.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.warm.flow.core.FlowEngine;
+import org.dromara.warm.flow.core.entity.User;
+import org.dromara.warm.flow.core.workflow.command.RevokeCommand;
+import org.dromara.warm.flow.core.workflow.context.OperatorContext;
 import org.dromara.warm.flow.core.workflow.context.WorkflowContext;
 import org.dromara.warm.flow.orm.entity.FlowInstance;
+import org.dromara.warm.flow.orm.entity.FlowTask;
 import org.dromara.workflow.api.WorkflowService;
 import org.dromara.workflow.api.domain.CompleteTaskDTO;
 import org.dromara.workflow.api.domain.StartMessageEventDTO;
@@ -16,9 +23,11 @@ import org.dromara.workflow.api.domain.StartProcessDTO;
 import org.dromara.workflow.api.domain.StartProcessReturnDTO;
 import org.dromara.workflow.api.domain.StartTimerEventDTO;
 import org.dromara.workflow.api.domain.TriggerMessageEventDTO;
+import org.dromara.workflow.api.domain.WorkflowTaskDTO;
 import org.dromara.workflow.common.ConditionalOnEnable;
 import org.dromara.workflow.common.enums.MessageTypeEnum;
 import org.dromara.workflow.domain.FlowInstanceBizExt;
+import org.dromara.workflow.domain.bo.BackProcessBo;
 import org.dromara.workflow.domain.bo.CompleteTaskBo;
 import org.dromara.workflow.domain.bo.StartProcessBo;
 import org.dromara.workflow.service.IFlwInstanceService;
@@ -26,9 +35,13 @@ import org.dromara.workflow.service.IFlwTaskService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 通用 工作流服务实现
@@ -254,6 +267,104 @@ public class WorkflowServiceImpl implements WorkflowService {
     @Transactional(rollbackFor = Exception.class)
     public boolean throwTaskErrorEvent(Long taskId, String errorCode, String errorMessage) {
         return FlowEngine.taskService().throwError(taskId, errorCode, errorMessage);
+    }
+
+
+    /**
+     * 取消流程实例。业务模块已完成权限与状态校验后调用，不校验实例发起人。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean cancelProcessApply(String businessId, String message) {
+        Long instanceId = getInstanceIdByBusinessId(businessId);
+        if (instanceId == null) {
+            throw new ServiceException("流程实例不存在");
+        }
+        String userIdStr = LoginHelper.getUserIdStr();
+        RevokeCommand command = new RevokeCommand();
+        command.setOperator(new OperatorContext(userIdStr));
+        command.getOperator().setIgnore(true);
+        command.setInstanceId(instanceId);
+        command.setMessage(message);
+        command.setTaskStatus(BusinessStatusEnum.CANCEL.getStatus());
+        FlowEngine.workflow().revoke(command);
+        return true;
+    }
+
+    /**
+     * 将指定待办任务的办理人改为给定用户。
+     */
+    @Override
+    public boolean updateAssignee(Collection<Long> taskIds, String userId) {
+        return flwTaskService.updateAssignee(taskIds, userId);
+    }
+
+    /**
+     * 查询单个实例当前待办及办理人，不校验当前登录人是否为关系人。
+     */
+    @Override
+    public List<WorkflowTaskDTO> listCurrentTasks(Long instanceId) {
+        if (instanceId == null) {
+            return Collections.emptyList();
+        }
+        return listCurrentTasks(Collections.singletonList(instanceId));
+    }
+
+    /**
+     * 批量查询实例当前待办及办理人，不校验当前登录人是否为关系人。
+     */
+    @Override
+    public List<WorkflowTaskDTO> listCurrentTasks(Collection<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = instanceIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<FlowTask> tasks = flwTaskService.selectByInstIds(ids);
+        if (tasks == null || tasks.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> taskIds = tasks.stream().map(FlowTask::getId).toList();
+        List<User> users = FlowEngine.userService().getByAssociateds(taskIds);
+        Map<Long, List<Long>> assignees = new HashMap<>();
+        if (users != null) {
+            for (User user : users) {
+                Long taskId = user.getAssociated();
+                Long userId = Convert.toLong(user.getProcessedBy());
+                if (taskId != null && userId != null) {
+                    assignees.computeIfAbsent(taskId, key -> new ArrayList<>()).add(userId);
+                }
+            }
+        }
+        List<WorkflowTaskDTO> result = new ArrayList<>();
+        for (FlowTask task : tasks) {
+            WorkflowTaskDTO dto = new WorkflowTaskDTO();
+            dto.setTaskId(task.getId());
+            dto.setInstanceId(task.getInstanceId());
+            dto.setNodeCode(task.getNodeCode());
+            dto.setNodeName(task.getNodeName());
+            dto.setAssigneeIds(assignees.getOrDefault(task.getId(), Collections.emptyList()));
+            result.add(dto);
+        }
+        return result;
+    }
+
+    /**
+     * 驳回当前任务到指定节点。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean backProcess(Long taskId, String nodeCode, String message, Map<String, Object> variables) {
+        BackProcessBo bo = new BackProcessBo();
+        bo.setTaskId(taskId);
+        bo.setNodeCode(nodeCode);
+        bo.setMessage(message);
+        if (variables != null) {
+            bo.setVariables(variables);
+        }
+        return flwTaskService.backProcess(bo);
     }
 
 }

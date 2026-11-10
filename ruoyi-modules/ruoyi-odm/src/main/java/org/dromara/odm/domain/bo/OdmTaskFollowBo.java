@@ -64,6 +64,11 @@ public class OdmTaskFollowBo implements Serializable {
     private Long advanceBy;
     private LocalDateTime pauseAt;
     private Integer pauseDaysAccum;
+    private Long salesProductId;
+    private Long orderDemandId;
+    private Long wfInstanceId;
+    private String wfFlowCode;
+    private String wfStatus;
     private String status;
     private String remark;
     /** 快捷筛选：initiated 我发起的 / received 我收到的 / collaborated 我协同的 */

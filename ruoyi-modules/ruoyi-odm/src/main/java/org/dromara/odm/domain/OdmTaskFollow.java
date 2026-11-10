@@ -61,6 +61,11 @@ public class OdmTaskFollow extends BaseEntity {
     private Long advanceBy;
     private LocalDateTime pauseAt;
     private Integer pauseDaysAccum;
+    private Long salesProductId;
+    private Long orderDemandId;
+    private Long wfInstanceId;
+    private String wfFlowCode;
+    private String wfStatus;
     private String status;
     private String remark;
     @TableLogic

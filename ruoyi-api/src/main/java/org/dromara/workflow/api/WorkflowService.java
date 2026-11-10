@@ -6,7 +6,9 @@ import org.dromara.workflow.api.domain.StartProcessReturnDTO;
 import org.dromara.workflow.api.domain.StartMessageEventDTO;
 import org.dromara.workflow.api.domain.StartTimerEventDTO;
 import org.dromara.workflow.api.domain.TriggerMessageEventDTO;
+import org.dromara.workflow.api.domain.WorkflowTaskDTO;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -143,4 +145,49 @@ public interface WorkflowService {
      * @return 错误事件已被处理时返回 true
      */
     boolean throwTaskErrorEvent(Long taskId, String errorCode, String errorMessage);
+
+    /**
+     * 取消流程实例。供业务模块在完成自身权限与状态校验后调用，不校验实例发起人。
+     *
+     * @param businessId 业务ID
+     * @param message    取消原因
+     * @return 是否成功
+     */
+    boolean cancelProcessApply(String businessId, String message);
+
+    /**
+     * 将指定待办任务的办理人改为给定用户。
+     *
+     * @param taskIds 任务ID
+     * @param userId  办理人用户ID
+     * @return 是否成功
+     */
+    boolean updateAssignee(Collection<Long> taskIds, String userId);
+
+    /**
+     * 查询单个实例当前待办及办理人，不校验当前登录人是否为关系人。
+     *
+     * @param instanceId 流程实例ID
+     * @return 当前待办
+     */
+    List<WorkflowTaskDTO> listCurrentTasks(Long instanceId);
+
+    /**
+     * 批量查询实例当前待办及办理人，不校验当前登录人是否为关系人。
+     *
+     * @param instanceIds 流程实例ID
+     * @return 当前待办
+     */
+    List<WorkflowTaskDTO> listCurrentTasks(Collection<Long> instanceIds);
+
+    /**
+     * 驳回当前任务到指定节点。
+     *
+     * @param taskId     当前任务ID
+     * @param nodeCode   目标节点编码
+     * @param message    驳回意见
+     * @param variables  流程变量，可为 null
+     * @return 是否成功
+     */
+    boolean backProcess(Long taskId, String nodeCode, String message, Map<String, Object> variables);
 }

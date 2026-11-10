@@ -41,6 +41,7 @@
         <el-button v-hasPermi="['odm:follow:add']" type="primary" plain icon="Plus" @click="handleAdd(false)">新增线索任务跟进</el-button>
         <el-button v-hasPermi="['odm:follow:advance']" type="warning" plain @click="handleAdd(true)">特权提前开单</el-button>
         <el-button v-hasPermi="['odm:follow:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">删除</el-button>
+        <el-button v-hasPermi="['odm:follow:migrate']" type="warning" plain @click="handleMigrate">迁移历史跟进流程</el-button>
       </template>
       <el-table v-loading="loading" border :data="dataList" @selection-change="onSel">
         <el-table-column type="selection" width="50" align="center" />
@@ -89,6 +90,11 @@
             <el-col :span="12"><el-form-item label="打样类型" prop="sampleType"><el-input v-model="form.sampleType" /></el-form-item></el-col>
           </template>
           <template v-else-if="form.followType==='2'">
+            <el-col :span="16"><el-form-item label="销售商品" prop="salesProductId">
+              <el-select v-model="(form as any).salesProductId" clearable filterable style="width:100%" placeholder="引用任务当前有效销售商品">
+                <el-option v-for="p in productOptions" :key="p.productId" :label="`${p.productCode || ''} / ${p.productName} / V${p.versionNo}${p.isEffective==='1'?'（有效）':''}`" :value="p.productId" :disabled="p.isEffective!=='1' && String(p.productId)!==String((form as any).salesProductId)" />
+              </el-select>
+            </el-form-item></el-col>
             <el-col :span="8"><el-form-item label="本次报价" prop="finalPrice"><el-input v-model="form.finalPrice" /></el-form-item></el-col>
             <el-col :span="8"><el-form-item label="预估成本"><el-input v-model="(form as any).realCost" /></el-form-item></el-col>
             <el-col :span="8"><el-form-item label="实际成本"><el-input v-model="(form as any).actCost" /></el-form-item></el-col>
@@ -96,11 +102,24 @@
             <el-col :span="8"><el-form-item label="预计数量" prop="preOrderQty"><el-input v-model="form.preOrderQty" /></el-form-item></el-col>
           </template>
           <template v-else-if="form.followType==='4'">
-            <el-col :span="8"><el-form-item label="PO号" prop="orderPoNum"><el-input v-model="form.orderPoNum" /></el-form-item></el-col>
-            <el-col :span="8"><el-form-item label="订单数量" prop="orderQty"><el-input v-model="form.orderQty" /></el-form-item></el-col>
-            <el-col :span="8"><el-form-item label="下单日期" prop="orderDate"><el-date-picker v-model="form.orderDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
-            <el-col :span="8"><el-form-item label="要求交货日"><el-date-picker v-model="(form as any).requestDeliveryDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="16"><el-form-item label="订单需求" prop="orderDemandId">
+              <el-select v-model="(form as any).orderDemandId" clearable filterable style="width:100%" placeholder="引用一张订单需求">
+                <el-option v-for="d in demandOptions" :key="d.demandId" :label="`${d.demandCode || d.demandId} / ${d.poNum || '无PO'} / ${d.totalQty || ''} ${d.currency || ''}`" :value="d.demandId" />
+              </el-select>
+            </el-form-item></el-col>
             <el-col :span="8"><el-form-item label="预计数量" prop="preOrderQty"><el-input v-model="form.preOrderQty" /></el-form-item></el-col>
+            <template v-if="(form as any).orderDemandId">
+              <el-col :span="8"><el-form-item label="PO号"><el-input :model-value="selectedDemand?.poNum || '-'" disabled /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="订单数量"><el-input :model-value="String(selectedDemand?.totalQty ?? '-')" disabled /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="下单日期"><el-input :model-value="selectedDemand?.orderDate || '-'" disabled /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="要求交货日"><el-input :model-value="selectedDemand?.requestDeliveryDate || '-'" disabled /></el-form-item></el-col>
+            </template>
+            <template v-else-if="form.orderPoNum || form.orderQty || form.orderDate">
+              <el-col :span="24"><el-alert type="info" :closable="false" title="以下为历史跟进字段，只读。新单请引用订单需求对象。" class="mb-2" /></el-col>
+              <el-col :span="8"><el-form-item label="历史PO"><el-input v-model="form.orderPoNum" disabled /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="历史数量"><el-input v-model="form.orderQty" disabled /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="历史下单日"><el-date-picker v-model="form.orderDate" type="date" value-format="YYYY-MM-DD" style="width:100%" disabled /></el-form-item></el-col>
+            </template>
           </template>
 
           <el-col :span="24"><el-form-item label="请求说明" prop="requestNote"><el-input v-model="form.requestNote" type="textarea" :rows="2" /></el-form-item></el-col>
@@ -115,21 +134,35 @@
 <script setup lang="ts" name="OdmFollow">
 import { optionOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
-import { addOdmFollow, advanceOdmFollow, availableOdmFollowTypes, delOdmFollow, getOdmFollow, listOdmFollow, updateOdmFollow } from '@/api/odm/follow';
+import { addOdmFollow, advanceOdmFollow, availableOdmFollowTypes, delOdmFollow, getOdmFollow, listOdmFollow, migrateOdmFollowWorkflow, updateOdmFollow } from '@/api/odm/follow';
 import type { OdmFollowForm, OdmFollowQuery, OdmFollowVO } from '@/api/odm/follow/types';
+import { listOdmSalesProductByTask } from '@/api/odm/salesProduct';
+import type { OdmSalesProductVO } from '@/api/odm/salesProduct/types';
+import { listOdmOrderDemandByTask } from '@/api/odm/orderDemand';
+import type { OdmOrderDemandVO } from '@/api/odm/orderDemand/types';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const router = useRouter(); const route = useRoute();
 const followTypeOptions = [{ v: '1', l: '方案设计' }, { v: '2', l: '产品报价' }, { v: '3', l: '产品打样' }, { v: '4', l: '订单需求评审' }];
 const stageOptions = [{ v: '1', l: '需求沟通' }, { v: '2', l: '方案' }, { v: '3', l: '打样' }, { v: '4', l: '报价' }, { v: '5', l: '下单' }, { v: '6', l: '生产' }, { v: '7', l: '完结' }];
 const matrixTypes = ref<Array<{ value: string; label: string; disabled?: string }>>([...followTypeOptions.map(o=>({value:o.v,label:o.l}))]);
 const isAdvance = ref(false);
+const productOptions = ref<OdmSalesProductVO[]>([]);
+const demandOptions = ref<OdmOrderDemandVO[]>([]);
+const selectedDemand = computed(() => demandOptions.value.find((d) => String(d.demandId) === String((form.value as any).orderDemandId)));
 const onTaskChange = async (taskId?: string | number) => {
-  if (!taskId) { matrixTypes.value = followTypeOptions.map(o=>({value:o.v,label:o.l})); return; }
+  if (!taskId) {
+    matrixTypes.value = followTypeOptions.map(o=>({value:o.v,label:o.l}));
+    productOptions.value = [];
+    demandOptions.value = [];
+    return;
+  }
   const res = await availableOdmFollowTypes(taskId, isAdvance.value);
   matrixTypes.value = (res.data || []) as any;
   if (!matrixTypes.value.find(x => x.value === form.value.followType && x.disabled !== 'Y')) {
     form.value.followType = matrixTypes.value.find(x => x.disabled !== 'Y')?.value || '';
   }
+  productOptions.value = (await listOdmSalesProductByTask(taskId)).data || [];
+  demandOptions.value = (await listOdmOrderDemandByTask(taskId)).data || [];
 };
 const execOptions = [{ v: '1', l: '待执行' }, { v: '2', l: '执行中' }, { v: '3', l: '待验收' }, { v: '4', l: '验收中' }, { v: '5', l: '已完成' }, { v: '6', l: '已取消' }];
 const followTypeLabel = (v?: string) => followTypeOptions.find((o) => o.v === v)?.l || v || '-';
@@ -177,6 +210,16 @@ const submitForm = () => {
   });
 };
 const handleDelete = async (row?: OdmFollowVO) => { const delIds = row?.followId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmFollow(delIds); proxy?.$modal.msgSuccess('删除成功'); await getList(); };
+const handleMigrate = async () => {
+  await proxy?.$modal.confirm('将为未结跟进启动或补齐流程实例，已完成和已取消跟进只回填流程状态。可重复执行。请确认已发布流程定义 odm_task_follow。');
+  const res = await migrateOdmFollowWorkflow();
+  const data = res.data || {};
+  proxy?.$modal.msgSuccess(`迁移完成：新建 ${data.started || 0}，推进验收 ${data.advancedToAccept || 0}，补推 ${data.repaired || 0}，状态回填 ${data.statusOnly || 0}，跳过 ${data.skipped || 0}，失败 ${data.failed || 0}`);
+  if (data.errors && data.errors.length) {
+    console.warn('跟进流程迁移失败明细', data.errors);
+  }
+  await getList();
+};
 const goDetail = (row: OdmFollowVO) => { router.push(`/odm/follow-detail/${row.followId}`); };
 onMounted(async () => {
   await loadTasks();

@@ -64,4 +64,25 @@ public class OdmTaskFollowVo implements Serializable {
     private Date createTime;
     private Integer overdueDays;
     private Boolean overdueFrozen;
+    private Long salesProductId;
+    private String salesProductCode;
+    private String salesProductName;
+    private Integer salesProductVersionNo;
+    private Long orderDemandId;
+    private String orderDemandCode;
+    private String orderDemandPoNum;
+    private java.math.BigDecimal orderDemandQty;
+    private java.math.BigDecimal orderDemandAmount;
+    private java.time.LocalDate orderDemandOrderDate;
+    private java.time.LocalDate orderDemandDeliveryDate;
+    private String orderDemandCurrency;
+    private String quoteEffectiveProductName;
+    private Integer quoteEffectiveVersionNo;
+    private java.math.BigDecimal quoteTierQtyFrom;
+    private java.math.BigDecimal quoteTierQtyTo;
+    private java.math.BigDecimal quoteTierUnitPrice;
+    private String quoteCompareHint;
+    private Long wfInstanceId;
+    private String wfFlowCode;
+    private String wfStatus;
 }

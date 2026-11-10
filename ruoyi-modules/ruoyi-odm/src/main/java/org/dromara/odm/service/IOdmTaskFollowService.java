@@ -3,6 +3,7 @@ package org.dromara.odm.service;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.odm.domain.bo.OdmTaskFollowBo;
+import org.dromara.odm.domain.vo.OdmFollowWorkflowMigrateVo;
 import org.dromara.odm.domain.vo.OdmTaskFollowVo;
 
 import java.util.Collection;
@@ -35,4 +36,8 @@ public interface IOdmTaskFollowService {
     Boolean accept(Long followId, boolean pass, String note);
 
     Boolean cancel(Long followId);
+
+    /** 将历史未结跟进接入 Warm-Flow，可重复执行 */
+    OdmFollowWorkflowMigrateVo migrateWorkflow();
 }
+

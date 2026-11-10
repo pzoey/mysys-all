@@ -30,3 +30,7 @@ export function acceptOdmFollow(followId: string | number, action: 'pass' | 'rej
 export function cancelOdmFollow(followId: string | number) {
   return request({ url: `/odm/follow/${followId}/cancel`, method: 'put', data: {} });
 }
+
+export function migrateOdmFollowWorkflow() {
+  return request({ url: '/odm/follow/migrateWorkflow', method: 'post' });
+}

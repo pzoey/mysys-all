@@ -52,17 +52,29 @@
               <el-form-item label="打样类型"><el-input v-model="form.sampleType" placeholder="sample_type" /></el-form-item>
             </template>
             <template v-else-if="form.followType==='2'">
+              <el-form-item label="销售商品">
+                <el-select v-model="(form as any).salesProductId" clearable filterable style="width:100%">
+                  <el-option v-for="p in productOptions" :key="p.productId" :label="`${p.productCode || ''} / ${p.productName} / V${p.versionNo}${p.isEffective==='1'?'（有效）':''}`" :value="p.productId" :disabled="p.isEffective!=='1' && String(p.productId)!==String((form as any).salesProductId)" />
+                </el-select>
+              </el-form-item>
               <el-form-item label="本次报价"><el-input v-model="(form as any).finalPrice" /></el-form-item>
               <el-form-item label="预估成本"><el-input v-model="(form as any).realCost" /></el-form-item>
               <el-form-item label="实际成本"><el-input v-model="(form as any).actCost" /></el-form-item>
               <el-form-item label="目标毛利率"><el-input v-model="(form as any).targetGrossRate" /></el-form-item>
               <el-form-item label="预计数量"><el-input v-model="(form as any).preOrderQty" /></el-form-item>
+              <el-alert v-if="form.preOrderQty" class="mb-2" type="info" :closable="false"
+                :title="quoteHint" />
             </template>
             <template v-else-if="form.followType==='4'">
-              <el-form-item label="PO号"><el-input v-model="(form as any).orderPoNum" /></el-form-item>
-              <el-form-item label="订单数量"><el-input v-model="(form as any).orderQty" /></el-form-item>
-              <el-form-item label="下单日期"><el-date-picker v-model="(form as any).orderDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-              <el-form-item label="要求交货日"><el-date-picker v-model="(form as any).requestDeliveryDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
+              <el-form-item label="订单需求">
+                <el-select v-model="(form as any).orderDemandId" clearable filterable style="width:100%">
+                  <el-option v-for="d in demandOptions" :key="d.demandId" :label="`${d.demandCode || d.demandId} / ${d.poNum || '无PO'} / ${d.totalQty || ''}`" :value="d.demandId" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="PO号"><el-input :model-value="(form as any).orderDemandPoNum || form.orderPoNum || '-'" disabled /></el-form-item>
+              <el-form-item label="订单数量"><el-input :model-value="String((form as any).orderDemandQty ?? form.orderQty ?? '-')" disabled /></el-form-item>
+              <el-form-item label="下单日期"><el-input :model-value="(form as any).orderDemandOrderDate || form.orderDate || '-'" disabled /></el-form-item>
+              <el-form-item label="要求交货日"><el-input :model-value="(form as any).orderDemandDeliveryDate || (form as any).requestDeliveryDate || '-'" disabled /></el-form-item>
               <el-form-item label="预计数量"><el-input v-model="(form as any).preOrderQty" /></el-form-item>
             </template>
             <el-empty v-else description="未知跟进类型" />
@@ -96,15 +108,31 @@
             <el-descriptions-item label="项目"><el-button link type="primary" @click="router.push(`/odm/project-detail/${form.projectId}`)">{{ form.projectCode }} / {{ form.projectName }}</el-button></el-descriptions-item>
           </el-descriptions>
         </el-tab-pane>
+        <el-tab-pane label="流程记录" name="flow">
+          <el-descriptions :column="2" border>
+            <el-descriptions-item label="流程状态">{{ form.wfStatus || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="流程编码">{{ form.wfFlowCode || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="流程实例">{{ form.wfInstanceId || '尚未接入流程' }}</el-descriptions-item>
+          </el-descriptions>
+          <div class="mt-3">
+            <el-button type="primary" :disabled="!form.followId" @click="openFlowRecord">查看流程图与审批记录</el-button>
+          </div>
+        </el-tab-pane>
       </el-tabs>
+    <approval-record ref="approvalRecordRef" />
     </el-card>
   </div>
 </template>
 <script setup lang="ts" name="OdmFollowDetail">
 import { acceptOdmFollow, cancelOdmFollow, changeOdmFollowExecStatus, getOdmFollow, submitOdmFollowAccept, updateOdmFollow } from '@/api/odm/follow';
 import type { OdmFollowVO } from '@/api/odm/follow/types';
+import { listOdmSalesProductByTask } from '@/api/odm/salesProduct';
+import type { OdmSalesProductVO } from '@/api/odm/salesProduct/types';
+import { listOdmOrderDemandByTask } from '@/api/odm/orderDemand';
+import type { OdmOrderDemandVO } from '@/api/odm/orderDemand/types';
 import OdmPartyPanel from '@/views/odm/components/OdmPartyPanel.vue';
 import OdmFilePanel from '@/views/odm/components/OdmFilePanel.vue';
+import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute(); const router = useRouter();
 const followTypeOptions = [{ v: '1', l: '方案设计' }, { v: '2', l: '产品报价' }, { v: '3', l: '产品打样' }, { v: '4', l: '订单需求评审' }];
@@ -113,6 +141,9 @@ const followTypeLabel = (v?: string) => followTypeOptions.find((o) => o.v === v)
 const execLabel = (v?: string) => execOptions.find((o) => o.v === v)?.l || v || '-';
 const loading = ref(false); const saving = ref(false); const activeTab = ref('diff');
 const formRef = ref<ElFormInstance>(); const form = ref<OdmFollowVO>({} as OdmFollowVO);
+const approvalRecordRef = ref<InstanceType<typeof ApprovalRecord>>();
+const productOptions = ref<OdmSalesProductVO[]>([]);
+const demandOptions = ref<OdmOrderDemandVO[]>([]);
 const rules = { followTitle: [{ required: true, message: '标题不能为空', trigger: 'blur' }] };
 const pickRouteValue = (v: unknown): string => {
   if (Array.isArray(v)) v = v[0];
@@ -123,14 +154,26 @@ const followId = computed(() => {
   const candidates = [route.params.followId, route.query.id, route.query.followId].map(pickRouteValue).filter(Boolean);
   return candidates.find(isBizId) || candidates[0] || '';
 });
+const quoteHint = computed(() => {
+  if (form.value.quoteCompareHint) return form.value.quoteCompareHint;
+  if (form.value.quoteTierUnitPrice != null) {
+    return `当前有效版本 ${form.value.quoteEffectiveProductName || ''} V${form.value.quoteEffectiveVersionNo || ''}：预计数量命中单价 ${form.value.quoteTierUnitPrice}。本次报价仍由报价人填写，不自动改确认价和客户确认。`;
+  }
+  return '填写预计数量后，详情按任务当前有效销售商品档价展示对照；本次报价仍由报价人填写。';
+});
 const loadDetail = async () => {
   if (!followId.value || !isBizId(followId.value)) {
     form.value = {} as OdmFollowVO;
     return;
   }
   loading.value = true;
-  try { form.value = (await getOdmFollow(followId.value)).data || ({} as OdmFollowVO); }
-  finally { loading.value = false; }
+  try {
+    form.value = (await getOdmFollow(followId.value)).data || ({} as OdmFollowVO);
+    if (form.value.taskId) {
+      productOptions.value = (await listOdmSalesProductByTask(form.value.taskId)).data || [];
+      demandOptions.value = (await listOdmOrderDemandByTask(form.value.taskId)).data || [];
+    }
+  } finally { loading.value = false; }
 };
 const save = () => {
   formRef.value?.validate(async (ok: boolean) => {
@@ -161,6 +204,9 @@ const doCancel = async () => {
   await cancelOdmFollow(followId.value);
   proxy?.$modal.msgSuccess('已取消');
   await loadDetail();
+};
+const openFlowRecord = () => {
+  approvalRecordRef.value?.init({ businessId: form.value.followId, instanceId: form.value.wfInstanceId });
 };
 const goBack = () => { router.push('/odm/follow'); };
 onMounted(loadDetail); watch(followId, (id, prev) => { if (id && id !== prev) loadDetail(); });
