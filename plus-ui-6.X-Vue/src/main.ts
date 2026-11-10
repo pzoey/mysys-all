@@ -11,6 +11,7 @@ import 'highlight.js/lib/common';
 import 'virtual:svg-icons-register';
 import 'vxe-pc-ui/lib/style.css';
 import 'vxe-table/lib/style.css';
+import '@/assets/styles/vendors/vxe-theme.scss';
 import i18n from '@/lang/index';
 import ElementIcons from '@/plugins/svgicon';
 import App from './App.vue';
@@ -19,10 +20,12 @@ import plugins from './plugins/index';
 import './permission';
 import router from './router';
 import store from './store';
+import { bindVxeTheme } from '@/utils/vxeTheme';
 
 VxeUI.setConfig({
   zIndex: 999999
 });
+bindVxeTheme();
 
 ElDialog.props.closeOnClickModal.default = false;
 

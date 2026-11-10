@@ -1,0 +1,41 @@
+/* 把 VXE 4 的变量接到现有 app / Element Plus token 上。
+ * 必须晚于 vxe-table 的 style.css，才能盖过 [data-vxe-ui-theme] 默认色。
+ * 暗色行悬停、选中色与 el-table 暗色覆盖保持同一组不透明色，避免固定列透视。 */
+
+html[data-vxe-ui-theme='light'],
+html[data-vxe-ui-theme='dark'] {
+  --vxe-ui-font-color: var(--el-text-color-regular);
+  --vxe-ui-font-primary-color: var(--el-color-primary);
+  --vxe-ui-font-disabled-color: var(--el-text-color-disabled);
+  --vxe-ui-layout-background-color: var(--app-surface-bg);
+  --vxe-ui-table-header-background-color: var(--tableHeaderBg);
+  --vxe-ui-table-header-font-color: var(--tableHeaderTextColor);
+  --vxe-ui-table-footer-background-color: var(--app-surface-bg);
+  --vxe-ui-table-footer-font-color: var(--el-text-color-regular);
+  --vxe-ui-table-border-color: var(--app-surface-border);
+  --vxe-ui-table-row-hover-background-color: var(--el-fill-color-light);
+  --vxe-ui-table-row-striped-background-color: var(--el-fill-color-lighter);
+  --vxe-ui-table-row-hover-striped-background-color: var(--el-fill-color-light);
+  --vxe-ui-table-row-checkbox-checked-background-color: var(--el-color-primary-light-9);
+  --vxe-ui-table-row-hover-checkbox-checked-background-color: var(--el-color-primary-light-8);
+  --vxe-ui-table-row-current-background-color: var(--el-color-primary-light-9);
+  --vxe-ui-table-row-hover-current-background-color: var(--el-color-primary-light-8);
+  --vxe-ui-loading-background-color: var(--el-mask-color);
+  --vxe-ui-input-border-color: var(--el-border-color);
+  --vxe-ui-base-popup-border-color: var(--el-border-color-light);
+}
+
+html.dark,
+html.dark[data-vxe-ui-theme='dark'] {
+  --vxe-ui-layout-background-color: var(--app-surface-bg);
+  --vxe-ui-table-header-background-color: var(--tableHeaderBg);
+  --vxe-ui-table-footer-background-color: var(--app-surface-bg);
+  --vxe-ui-table-border-color: var(--app-surface-border);
+  --vxe-ui-table-row-hover-background-color: #2a3a55;
+  --vxe-ui-table-row-hover-striped-background-color: #2a3a55;
+  --vxe-ui-table-row-checkbox-checked-background-color: #1e3a6e;
+  --vxe-ui-table-row-hover-checkbox-checked-background-color: #243656;
+  --vxe-ui-table-row-current-background-color: #1e3a6e;
+  --vxe-ui-table-row-hover-current-background-color: #243656;
+  --vxe-ui-loading-background-color: var(--el-mask-color);
+}

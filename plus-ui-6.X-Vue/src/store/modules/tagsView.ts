@@ -1,6 +1,7 @@
 import type { LocationQuery, RouteLocationNormalized, RouteMeta } from 'vue-router';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { clearAllGridWorkspaces, clearGridWorkspace } from '@/utils/gridWorkspace';
 import { isCacheableRoute, resolveCacheName, TAGS_VIEW_MAX } from '@/utils/tagsViewCache';
 import { useSettingsStore } from './settings';
 
@@ -70,6 +71,15 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   const visitedViews = ref<TagView[]>([]);
   const cachedViews = ref<string[]>([]);
   const iframeViews = ref<TagView[]>([]);
+
+  const releaseClosedWorkspaces = (previousPaths: string[]) => {
+    const alive = new Set(visitedViews.value.map(view => view.path));
+    previousPaths.forEach(path => {
+      if (!alive.has(path)) {
+        clearGridWorkspace(path);
+      }
+    });
+  };
 
   const getVisitedViews = (): TagView[] => {
     return visitedViews.value as TagView[];
@@ -174,8 +184,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     const keptOthers = room > 0 ? others.slice(-room) : [];
     const next = [...affix, ...keptOthers, ...keep];
     if (next.length !== visitedViews.value.length) {
+      const previousPaths = visitedViews.value.map(view => view.path);
       visitedViews.value = next;
       saveVisitedViews(visitedViews.value);
+      releaseClosedWorkspaces(previousPaths);
     }
     rebuildCachedViews();
   };
@@ -225,6 +237,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
 
   const delVisitedView = (view: RouteLocationNormalized): Promise<RouteLocationNormalized[]> => {
     return new Promise(resolve => {
+      const previousPaths = visitedViews.value.map(item => item.path);
       for (const [i, v] of visitedViews.value.entries()) {
         if (v.path === view.path) {
           visitedViews.value.splice(i, 1);
@@ -232,6 +245,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
         }
       }
       saveVisitedViews(visitedViews.value);
+      releaseClosedWorkspaces(previousPaths);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
   };
@@ -268,10 +282,12 @@ export const useTagsViewStore = defineStore('tagsView', () => {
 
   const delOthersVisitedViews = (view: RouteLocationNormalized): Promise<RouteLocationNormalized[]> => {
     return new Promise(resolve => {
+      const previousPaths = visitedViews.value.map(item => item.path);
       visitedViews.value = visitedViews.value.filter((v: RouteLocationNormalized) => {
         return v.meta?.affix || v.path === view.path;
       });
       saveVisitedViews(visitedViews.value);
+      releaseClosedWorkspaces(previousPaths);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
   };
@@ -293,8 +309,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
 
   const delAllVisitedViews = (): Promise<RouteLocationNormalized[]> => {
     return new Promise(resolve => {
+      const previousPaths = visitedViews.value.map(item => item.path);
       visitedViews.value = visitedViews.value.filter((tag: RouteLocationNormalized) => tag.meta?.affix);
       clearVisitedViews();
+      releaseClosedWorkspaces(previousPaths);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
   };
@@ -324,12 +342,14 @@ export const useTagsViewStore = defineStore('tagsView', () => {
         resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
         return;
       }
+      const previousPaths = visitedViews.value.map(item => item.path);
       visitedViews.value = visitedViews.value.filter((item: RouteLocationNormalized, idx: number) => {
         return idx <= index || !!item.meta?.affix;
       });
       retainIframes();
       rebuildCachedViews();
       saveVisitedViews(visitedViews.value);
+      releaseClosedWorkspaces(previousPaths);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
   };
@@ -341,12 +361,14 @@ export const useTagsViewStore = defineStore('tagsView', () => {
         resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
         return;
       }
+      const previousPaths = visitedViews.value.map(item => item.path);
       visitedViews.value = visitedViews.value.filter((item: RouteLocationNormalized, idx: number) => {
         return idx >= index || !!item.meta?.affix;
       });
       retainIframes();
       rebuildCachedViews();
       saveVisitedViews(visitedViews.value);
+      releaseClosedWorkspaces(previousPaths);
       resolve(visitedViews.value.slice() as RouteLocationNormalized[]);
     });
   };
@@ -367,6 +389,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     cachedViews.value = [];
     iframeViews.value = [];
     clearVisitedViews();
+    clearAllGridWorkspaces();
   };
 
   return {
