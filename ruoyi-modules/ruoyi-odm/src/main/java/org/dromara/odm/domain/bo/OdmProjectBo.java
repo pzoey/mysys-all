@@ -12,6 +12,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Data
 @AutoMapper(target = OdmProject.class, reverseConvertGenerate = false)
@@ -24,7 +25,9 @@ public class OdmProjectBo implements Serializable {
     @NotBlank(message = "项目名称不能为空", groups = {AddGroup.class, EditGroup.class})
     private String projectName;
     private String projectDesc;
+    private Long customerId;
     private String customerName;
+    private Long brandId;
     private String brandName;
     private Long arUserId;
     private Long srUserId;
@@ -34,10 +37,15 @@ public class OdmProjectBo implements Serializable {
     private String manageStatus;
     private String projectYear;
     private String currency;
+    private Long salesCountryId;
+    private String salesCountryName;
+    /** 仅查询兼容，写入时由 Service 忽略 */
     private String salesToCountry;
     private BigDecimal targetQty;
     private BigDecimal targetAmount;
     private LocalDate planCompleteDate;
+    private LocalDateTime pauseAt;
+    private Integer pauseDaysAccum;
     private String status;
     private String remark;
 }

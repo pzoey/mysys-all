@@ -1,4 +1,5 @@
 package org.dromara.odm.service.impl;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -8,56 +9,243 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.odm.domain.OdmBrand;
+import org.dromara.odm.domain.OdmCountry;
+import org.dromara.odm.domain.OdmCustomer;
 import org.dromara.odm.domain.OdmProject;
+import org.dromara.odm.domain.OdmTask;
+import org.dromara.odm.domain.OdmTaskFollow;
 import org.dromara.odm.domain.bo.OdmProjectBo;
 import org.dromara.odm.domain.vo.OdmProjectVo;
+import org.dromara.odm.mapper.OdmBrandMapper;
+import org.dromara.odm.mapper.OdmCountryMapper;
+import org.dromara.odm.mapper.OdmCustomerMapper;
 import org.dromara.odm.mapper.OdmProjectMapper;
+import org.dromara.odm.mapper.OdmTaskFollowMapper;
+import org.dromara.odm.mapper.OdmTaskMapper;
 import org.dromara.odm.service.IOdmProjectService;
+import org.dromara.odm.util.OdmOverdueUtils;
 import org.springframework.stereotype.Service;
-import java.util.Collection; import java.util.List;
 
-@RequiredArgsConstructor @Service
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Collection;
+import java.util.List;
+
+@RequiredArgsConstructor
+@Service
 public class OdmProjectServiceImpl implements IOdmProjectService {
-  private final OdmProjectMapper baseMapper;
-  @Override public OdmProjectVo queryById(Long id) { return baseMapper.selectVoById(id); }
-  @Override public PageResult<OdmProjectVo> queryPageList(OdmProjectBo bo, PageQuery pageQuery) {
-    Page<OdmProjectVo> result = baseMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
-    return PageResult.build(result.getRecords(), result.getTotal());
-  }
-  @Override public List<OdmProjectVo> queryList(OdmProjectBo bo) { return baseMapper.selectVoList(buildQueryWrapper(bo)); }
-  private LambdaQueryWrapper<OdmProject> buildQueryWrapper(OdmProjectBo bo) {
-    return Wrappers.<OdmProject>lambdaQuery()
-      .like(StringUtils.isNotBlank(bo.getProjectCode()), OdmProject::getProjectCode, bo.getProjectCode())
-      .like(StringUtils.isNotBlank(bo.getProjectName()), OdmProject::getProjectName, bo.getProjectName())
-      .like(StringUtils.isNotBlank(bo.getCustomerName()), OdmProject::getCustomerName, bo.getCustomerName())
-      .eq(StringUtils.isNotBlank(bo.getProjectStage()), OdmProject::getProjectStage, bo.getProjectStage())
-      .eq(StringUtils.isNotBlank(bo.getManageStatus()), OdmProject::getManageStatus, bo.getManageStatus())
-      .eq(StringUtils.isNotBlank(bo.getStatus()), OdmProject::getStatus, bo.getStatus())
-      .orderByDesc(OdmProject::getProjectId);
-  }
-  @Override public Boolean insertByBo(OdmProjectBo bo) {
-    OdmProject add = MapstructUtils.convert(bo, OdmProject.class);
-    validUnique(add, true);
-    if (StringUtils.isBlank(add.getStatus())) add.setStatus("0");
-    if (StringUtils.isBlank(add.getProjectStage())) add.setProjectStage("1");
-    if (StringUtils.isBlank(add.getManageStatus())) add.setManageStatus("1");
-    if (StringUtils.isBlank(add.getCurrency())) add.setCurrency("USD");
-    boolean flag = baseMapper.insert(add) > 0;
-    if (flag) bo.setProjectId(add.getProjectId());
-    return flag;
-  }
-  @Override public Boolean updateByBo(OdmProjectBo bo) {
-    OdmProject update = MapstructUtils.convert(bo, OdmProject.class);
-    validUnique(update, false);
-    return baseMapper.updateById(update) > 0;
-  }
-  private void validUnique(OdmProject e, boolean insert) {
-    Long c = baseMapper.selectCount(Wrappers.<OdmProject>lambdaQuery()
-      .eq(OdmProject::getProjectCode, e.getProjectCode())
-      .ne(!insert && e.getProjectId()!=null, OdmProject::getProjectId, e.getProjectId()));
-    if (c != null && c > 0) throw new ServiceException("项目编号已存在：" + e.getProjectCode());
-  }
-  @Override public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
-    return baseMapper.deleteByIds(ids) > 0;
-  }
+    private final OdmProjectMapper baseMapper;
+    private final OdmCustomerMapper customerMapper;
+    private final OdmBrandMapper brandMapper;
+    private final OdmCountryMapper countryMapper;
+    private final OdmTaskMapper taskMapper;
+    private final OdmTaskFollowMapper followMapper;
+
+    private static final BigDecimal[] STAGE_PCT = {
+        null,
+        bd(10), bd(25), bd(40), bd(55), bd(70), bd(85), bd(100)
+    };
+
+    private static BigDecimal bd(int v) {
+        return BigDecimal.valueOf(v);
+    }
+
+    @Override
+    public OdmProjectVo queryById(Long id) {
+        OdmProjectVo vo = baseMapper.selectVoById(id);
+        if (vo != null) {
+            fillSummary(vo);
+        }
+        return vo;
+    }
+
+    @Override
+    public PageResult<OdmProjectVo> queryPageList(OdmProjectBo bo, PageQuery pageQuery) {
+        Page<OdmProjectVo> result = baseMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        return PageResult.build(result.getRecords(), result.getTotal());
+    }
+
+    @Override
+    public List<OdmProjectVo> queryList(OdmProjectBo bo) {
+        return baseMapper.selectVoList(buildQueryWrapper(bo));
+    }
+
+    private LambdaQueryWrapper<OdmProject> buildQueryWrapper(OdmProjectBo bo) {
+        return Wrappers.<OdmProject>lambdaQuery()
+            .like(StringUtils.isNotBlank(bo.getProjectCode()), OdmProject::getProjectCode, bo.getProjectCode())
+            .like(StringUtils.isNotBlank(bo.getProjectName()), OdmProject::getProjectName, bo.getProjectName())
+            .like(StringUtils.isNotBlank(bo.getCustomerName()), OdmProject::getCustomerName, bo.getCustomerName())
+            .eq(bo.getCustomerId() != null, OdmProject::getCustomerId, bo.getCustomerId())
+            .eq(bo.getBrandId() != null, OdmProject::getBrandId, bo.getBrandId())
+            .eq(StringUtils.isNotBlank(bo.getProjectStage()), OdmProject::getProjectStage, bo.getProjectStage())
+            .eq(StringUtils.isNotBlank(bo.getManageStatus()), OdmProject::getManageStatus, bo.getManageStatus())
+            .eq(StringUtils.isNotBlank(bo.getStatus()), OdmProject::getStatus, bo.getStatus())
+            .orderByDesc(OdmProject::getProjectId);
+    }
+
+    @Override
+    public Boolean insertByBo(OdmProjectBo bo) {
+        fillSnapshots(bo, true);
+        // 禁止新写 sales_to_country
+        bo.setSalesToCountry(null);
+        OdmProject add = MapstructUtils.convert(bo, OdmProject.class);
+        add.setSalesToCountry(null);
+        validUnique(add, true);
+        if (StringUtils.isBlank(add.getStatus())) add.setStatus("0");
+        if (StringUtils.isBlank(add.getProjectStage())) add.setProjectStage("1");
+        if (StringUtils.isBlank(add.getManageStatus())) add.setManageStatus("1");
+        if (StringUtils.isBlank(add.getCurrency())) add.setCurrency("USD");
+        if (add.getPauseDaysAccum() == null) add.setPauseDaysAccum(0);
+        boolean flag = baseMapper.insert(add) > 0;
+        if (flag) bo.setProjectId(add.getProjectId());
+        return flag;
+    }
+
+    @Override
+    public Boolean updateByBo(OdmProjectBo bo) {
+        OdmProject db = baseMapper.selectById(bo.getProjectId());
+        if (db == null) {
+            throw new ServiceException("项目不存在");
+        }
+        long taskCnt = taskMapper.selectCount(Wrappers.<OdmTask>lambdaQuery()
+            .eq(OdmTask::getProjectId, bo.getProjectId()));
+        if (taskCnt > 0 && bo.getCustomerId() != null
+            && db.getCustomerId() != null
+            && !bo.getCustomerId().equals(db.getCustomerId())) {
+            throw new ServiceException("项目已有下属线索任务，不允许修改客户");
+        }
+        if (taskCnt > 0 && bo.getCustomerId() == null && db.getCustomerId() != null
+            && StringUtils.isNotBlank(bo.getCustomerName())
+            && !bo.getCustomerName().equals(db.getCustomerName())) {
+            // 无 ID 仅改名称且有下属任务：禁止改客户名（视为改客户）
+            throw new ServiceException("项目已有下属线索任务，不允许修改客户");
+        }
+        fillSnapshots(bo, false);
+        bo.setSalesToCountry(null);
+        OdmProject update = MapstructUtils.convert(bo, OdmProject.class);
+        // 保留库内历史 sales_to_country，不被 null 覆盖：用 UpdateWrapper 或先读后写
+        update.setSalesToCountry(db.getSalesToCountry());
+        validUnique(update, false);
+        applyPauseSideEffect(db, update);
+        return baseMapper.updateById(update) > 0;
+    }
+
+    /** 管理状态切入/退出暂停时维护 pause_at / pause_days_accum */
+    private void applyPauseSideEffect(OdmProject db, OdmProject update) {
+        String oldMs = db.getManageStatus();
+        String newMs = update.getManageStatus();
+        if (StringUtils.isBlank(newMs) || newMs.equals(oldMs)) {
+            update.setPauseAt(db.getPauseAt());
+            update.setPauseDaysAccum(db.getPauseDaysAccum() == null ? 0 : db.getPauseDaysAccum());
+            return;
+        }
+        boolean wasPaused = "3".equals(oldMs);
+        boolean nowPaused = "3".equals(newMs);
+        int accum = db.getPauseDaysAccum() == null ? 0 : db.getPauseDaysAccum();
+        if (!wasPaused && nowPaused) {
+            update.setPauseAt(java.time.LocalDateTime.now());
+            update.setPauseDaysAccum(accum);
+        } else if (wasPaused && !nowPaused) {
+            accum += OdmOverdueUtils.accumulatePauseDays(db.getPauseAt(), java.time.LocalDateTime.now());
+            update.setPauseAt(null);
+            update.setPauseDaysAccum(accum);
+        } else {
+            update.setPauseAt(db.getPauseAt());
+            update.setPauseDaysAccum(accum);
+        }
+    }
+
+    private void fillSnapshots(OdmProjectBo bo, boolean insert) {
+        if (bo.getCustomerId() != null) {
+            OdmCustomer c = customerMapper.selectById(bo.getCustomerId());
+            if (c == null) throw new ServiceException("客户不存在");
+            bo.setCustomerName(c.getCustomerName());
+        }
+        if (bo.getBrandId() != null) {
+            OdmBrand b = brandMapper.selectById(bo.getBrandId());
+            if (b == null) throw new ServiceException("品牌不存在");
+            if (bo.getCustomerId() != null && !bo.getCustomerId().equals(b.getCustomerId())) {
+                throw new ServiceException("品牌必须属于所选客户");
+            }
+            bo.setBrandName(b.getBrandName());
+            if (bo.getCustomerId() == null) {
+                bo.setCustomerId(b.getCustomerId());
+                OdmCustomer c = customerMapper.selectById(b.getCustomerId());
+                if (c != null) bo.setCustomerName(c.getCustomerName());
+            }
+        }
+        if (bo.getSalesCountryId() != null) {
+            OdmCountry country = countryMapper.selectById(bo.getSalesCountryId());
+            if (country == null) throw new ServiceException("销售目的地国家不存在");
+            bo.setSalesCountryName(country.getCountryName());
+        }
+    }
+
+    private void fillSummary(OdmProjectVo vo) {
+        Long pid = vo.getProjectId();
+        List<OdmTask> tasks = taskMapper.selectList(Wrappers.<OdmTask>lambdaQuery().eq(OdmTask::getProjectId, pid));
+        vo.setHasTasks(!tasks.isEmpty());
+        vo.setTaskCount((long) tasks.size());
+        long completed = tasks.stream().filter(t -> "4".equals(t.getManageStatus())).count();
+        long inProgress = tasks.stream().filter(t -> "2".equals(t.getManageStatus())).count();
+        vo.setCompletedTaskCount(completed);
+        vo.setInProgressTaskCount(inProgress);
+
+        long pendingAccept = followMapper.selectCount(Wrappers.<OdmTaskFollow>lambdaQuery()
+            .eq(OdmTaskFollow::getProjectId, pid)
+            .in(OdmTaskFollow::getExecStatus, "3", "4"));
+        vo.setPendingAcceptFollowCount(pendingAccept);
+
+        boolean projectPaused = "3".equals(vo.getManageStatus());
+        long overdue = 0;
+        BigDecimal sumPct = BigDecimal.ZERO;
+        int pctDenom = 0;
+        for (OdmTask t : tasks) {
+            if ("5".equals(t.getManageStatus())) {
+                continue;
+            }
+            OdmOverdueUtils.PauseView pv = OdmOverdueUtils.mergePause(
+                projectPaused, vo.getPauseAt(), vo.getPauseDaysAccum(),
+                "3".equals(t.getManageStatus()), t.getPauseAt(), t.getPauseDaysAccum());
+            boolean skipOverdue = "4".equals(t.getManageStatus()) || "5".equals(t.getManageStatus()) || pv.paused();
+            Integer od = OdmOverdueUtils.calcOverdueDays(
+                t.getPlanEndDate(), t.getActualEndDate(),
+                pv.paused(), pv.pauseAt(), pv.pauseDaysAccum(), skipOverdue);
+            if (od != null && od > 0) {
+                overdue++;
+            }
+            int stage = parseStage(t.getBusinessStage());
+            if (stage >= 1 && stage <= 7) {
+                sumPct = sumPct.add(STAGE_PCT[stage]);
+                pctDenom++;
+            }
+        }
+        vo.setOverdueTaskCount(overdue);
+        if (pctDenom > 0) {
+            vo.setStageProgressPct(sumPct.divide(BigDecimal.valueOf(pctDenom), 1, RoundingMode.HALF_UP));
+        }
+    }
+
+    private int parseStage(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void validUnique(OdmProject e, boolean insert) {
+        Long c = baseMapper.selectCount(Wrappers.<OdmProject>lambdaQuery()
+            .eq(OdmProject::getProjectCode, e.getProjectCode())
+            .ne(!insert && e.getProjectId() != null, OdmProject::getProjectId, e.getProjectId()));
+        if (c != null && c > 0) {
+            throw new ServiceException("项目编号已存在：" + e.getProjectCode());
+        }
+    }
+
+    @Override
+    public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
+        return baseMapper.deleteByIds(ids) > 0;
+    }
 }

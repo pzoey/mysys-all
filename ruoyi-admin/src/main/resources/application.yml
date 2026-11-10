@@ -404,3 +404,9 @@ dingtalk:
     anchor-dept-id: 2119644341180985345
     # 只对本次新建的用户授予该角色，不会授予超级管理员
     # default-role-id:
+
+--- # ODM 通知（V3）。公网域名未配则钉钉只发文本不带跳转
+odm:
+  notify:
+    public-base-url:
+

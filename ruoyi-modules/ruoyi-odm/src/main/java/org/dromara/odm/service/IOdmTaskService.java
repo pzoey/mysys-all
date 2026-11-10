@@ -9,4 +9,8 @@ public interface IOdmTaskService {
   Boolean insertByBo(OdmTaskBo bo);
   Boolean updateByBo(OdmTaskBo bo);
   Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid);
+  Boolean customerConfirm(Long taskId, String design, String sample, String price, String delivery);
+  Boolean changeManageStatus(Long taskId, String manageStatus);
+  Boolean changeStage(Long taskId, String businessStage);
 }
+
