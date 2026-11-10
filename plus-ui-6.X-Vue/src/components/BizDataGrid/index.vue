@@ -22,6 +22,7 @@
       class="biz-data-grid__table"
       border
       show-overflow
+      :show-header-overflow="false"
       :height="tableHeight"
       :data="data"
       :loading="loading"
@@ -31,6 +32,7 @@
       :scroll-y="{ enabled: true, gt: 0 }"
       @checkbox-change="emitSelection"
       @checkbox-all="emitSelection"
+      @scroll="onTableScroll"
     >
       <vxe-column type="checkbox" width="48" align="center" fixed="left" />
       <template #empty>
@@ -46,29 +48,35 @@
         :align="column.align"
         :fixed="column.fixed"
         :show-overflow="column.showOverflow === false ? false : 'tooltip'"
+        :show-header-overflow="false"
       >
         <template #header>
           <div class="biz-data-grid__header">
-            <span class="biz-data-grid__title">{{ column.title }}</span>
+            <span
+              class="biz-data-grid__title"
+              :class="{ 'is-sortable': column.sortable }"
+              @click.stop="column.sortable && cycleSort(column)"
+            >{{ column.title }}</span>
             <button
               v-if="column.sortable"
-              class="biz-data-grid__icon"
-              :class="{ 'is-active': sort?.field === (column.sortField || column.field) }"
+              class="biz-data-grid__sort"
+              :class="`is-${sortOrder(column) || 'none'}`"
               type="button"
-              title="排序"
+              :title="sortLabel(column)"
+              :aria-label="sortLabel(column)"
               @click.stop="cycleSort(column)"
             >
-              <el-icon v-if="sortOrder(column) === 'asc'"><CaretTop /></el-icon>
-              <el-icon v-else-if="sortOrder(column) === 'desc'"><CaretBottom /></el-icon>
-              <el-icon v-else><DCaret /></el-icon>
+              <el-icon class="biz-data-grid__sort-up"><CaretTop /></el-icon>
+              <el-icon class="biz-data-grid__sort-down"><CaretBottom /></el-icon>
             </button>
             <button
               v-if="column.filterable"
               :ref="el => setFilterAnchor(column, el)"
-              class="biz-data-grid__icon"
+              class="biz-data-grid__icon biz-data-grid__filter"
               :class="{ 'is-active': hasFilter(column) }"
               type="button"
               title="筛选"
+              aria-label="筛选"
               @click.stop="openFilter(column)"
             >
               <el-icon><Filter /></el-icon>
@@ -89,7 +97,7 @@
     </vxe-table>
 
     <pagination
-      v-show="total > 0"
+      v-if="total > 0"
       v-model:page="pageNum"
       v-model:limit="pageSize"
       :total="total"
@@ -109,10 +117,12 @@
 </template>
 
 <script setup lang="ts">
-import { CaretBottom, CaretTop, DCaret, Filter } from '@element-plus/icons-vue';
+import { CaretBottom, CaretTop, Filter } from '@element-plus/icons-vue';
 import type { VxeTableInstance } from 'vxe-table';
 import cache from '@/plugins/cache';
 import { useGridQuery } from '@/hooks/table/useGridQuery';
+import { useTagsViewStore } from '@/store/modules/tagsView';
+import { clearGridWorkspace, gridWorkspaceKey, readGridWorkspace, writeGridWorkspace } from '@/utils/gridWorkspace';
 import GridFilterPopover from './components/GridFilterPopover.vue';
 import GridToolbar from './components/GridToolbar.vue';
 import type { BizGridColumn, GridFilterCondition, GridQueryPayload } from './types';
@@ -157,8 +167,30 @@ const activeAnchor = ref<HTMLElement>();
 const hiddenFields = ref<string[]>([]);
 let keywordTimer = 0;
 
-const { pageNum, pageSize, keyword, filters, sort, state, nextRequestId, upsertFilter, removeFilter, clearQuery, setKeyword, setSort, setPage } =
+const route = useRoute();
+const { pageNum, pageSize, keyword, filters, sort, state, nextRequestId, upsertFilter, removeFilter, clearQuery, setKeyword, setSort, setPage, replaceState } =
   useGridQuery({ pageSize: props.pageSize });
+
+const workspaceKey = computed(() => gridWorkspaceKey(route.path, props.columnStorageKey));
+const pendingScroll = ref<{ left: number; top: number } | null>(null);
+let scrollLock = false;
+let persistTimer = 0;
+let workspaceAlive = true;
+let persistReady = false;
+
+const savedWorkspace = readGridWorkspace(workspaceKey.value);
+if (savedWorkspace) {
+  replaceState({
+    pageNum: savedWorkspace.pageNum,
+    pageSize: savedWorkspace.pageSize,
+    keyword: savedWorkspace.keyword,
+    filters: savedWorkspace.filters,
+    sort: savedWorkspace.sort
+  });
+  if (savedWorkspace.scrollTop > 0 || savedWorkspace.scrollLeft > 0) {
+    pendingScroll.value = { left: savedWorkspace.scrollLeft, top: savedWorkspace.scrollTop };
+  }
+}
 
 const visibleColumns = computed(() => props.columns.filter(column => !hiddenFields.value.includes(column.field)));
 const activeCondition = computed(() => {
@@ -191,6 +223,17 @@ const displayCell = (row: Record<string, any>, field: string) => {
 const sortOrder = (column: BizGridColumn) => {
   const field = column.sortField || column.field;
   return sort.value?.field === field ? sort.value.order : undefined;
+};
+
+const sortLabel = (column: BizGridColumn) => {
+  const order = sortOrder(column);
+  if (order === 'asc') {
+    return '升序，点击切换为降序';
+  }
+  if (order === 'desc') {
+    return '降序，点击取消排序';
+  }
+  return '排序，点击切换为升序';
 };
 
 const hasFilter = (column: BizGridColumn) => {
@@ -309,10 +352,98 @@ const measure = () => {
   tableHeight.value = Math.max(260, Math.floor(window.innerHeight - top - toolbarHeight - 78));
 };
 
+const currentScroll = () => {
+  const scroll = tableRef.value?.getScroll?.();
+  return {
+    left: Number(scroll?.scrollLeft || 0),
+    top: Number(scroll?.scrollTop || 0)
+  };
+};
+
+const persistWorkspace = () => {
+  if (!workspaceAlive) {
+    return;
+  }
+  const scroll = pendingScroll.value ?? currentScroll();
+  writeGridWorkspace(workspaceKey.value, {
+    pageNum: pageNum.value,
+    pageSize: pageSize.value,
+    keyword: keyword.value,
+    filters: filters.value.map(item => ({
+      ...item,
+      value: Array.isArray(item.value) ? [...item.value] : item.value
+    })),
+    sort: sort.value ? { field: sort.value.field, order: sort.value.order } : undefined,
+    scrollLeft: Math.max(0, Math.round(scroll.left)),
+    scrollTop: Math.max(0, Math.round(scroll.top))
+  });
+};
+
+const schedulePersist = () => {
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(persistWorkspace, 150);
+};
+
+const onTableScroll = () => {
+  if (scrollLock || pendingScroll.value) {
+    return;
+  }
+  schedulePersist();
+};
+
+const applyPendingScroll = async () => {
+  const target = pendingScroll.value;
+  const table = tableRef.value;
+  if (!target || !table?.scrollTo) {
+    return;
+  }
+  scrollLock = true;
+  try {
+    await nextTick();
+    await table.scrollTo(target.left, target.top);
+    const actual = table.getScroll?.();
+    const missedTop = target.top > 20 && Number(actual?.scrollTop || 0) < target.top / 2;
+    const missedLeft = target.left > 20 && Number(actual?.scrollLeft || 0) < target.left / 2;
+    if (missedTop || missedLeft) {
+      await new Promise(resolve => window.setTimeout(resolve, 50));
+      await table.scrollTo(target.left, target.top);
+    }
+  } catch {
+    // 行数不够或表格尚未完成布局时，保留已恢复的查询条件即可。
+  } finally {
+    pendingScroll.value = null;
+    scrollLock = false;
+    schedulePersist();
+  }
+};
+
+watch(
+  state,
+  () => {
+    if (!persistReady) {
+      return;
+    }
+    pendingScroll.value = null;
+    schedulePersist();
+  },
+  { deep: true }
+);
+
+watch(
+  () => props.loading,
+  loading => {
+    if (!loading && pendingScroll.value) {
+      void applyPendingScroll();
+    }
+  }
+);
+
 onMounted(() => {
   loadColumns();
   measure();
   window.addEventListener('resize', measure);
+  window.addEventListener('beforeunload', persistWorkspace);
+  persistReady = true;
   emitQuery();
 });
 
@@ -321,8 +452,19 @@ onActivated(() => {
 });
 
 onBeforeUnmount(() => {
+  workspaceAlive = false;
   window.clearTimeout(keywordTimer);
+  window.clearTimeout(persistTimer);
   window.removeEventListener('resize', measure);
+  window.removeEventListener('beforeunload', persistWorkspace);
+  const stillOpen = useTagsViewStore().visitedViews.some(view => view.path === route.path);
+  if (stillOpen) {
+    workspaceAlive = true;
+    persistWorkspace();
+    workspaceAlive = false;
+    return;
+  }
+  clearGridWorkspace(route.path);
 });
 
 defineExpose({ refresh: emitQuery, clear: clearAll });
@@ -331,35 +473,119 @@ defineExpose({ refresh: emitQuery, clear: clearAll });
 <style lang="scss" scoped>
 .biz-data-grid {
   padding: 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
+  background: var(--app-surface-bg);
+  border: 1px solid var(--app-surface-border);
   border-radius: 8px;
+  color: var(--app-text-title);
+}
+
+.biz-data-grid__table {
+  --vxe-ui-font-color: var(--el-text-color-regular);
+  --vxe-ui-font-primary-color: var(--el-color-primary);
+  --vxe-ui-layout-background-color: var(--app-surface-bg);
+  --vxe-ui-table-header-background-color: var(--tableHeaderBg);
+  --vxe-ui-table-header-font-color: var(--tableHeaderTextColor);
+  --vxe-ui-table-footer-background-color: var(--app-surface-bg);
+  --vxe-ui-table-border-color: var(--app-surface-border);
+}
+
+.biz-data-grid__table:deep(.vxe-table--header-wrapper),
+.biz-data-grid__table:deep(.vxe-table--header) {
+  background-color: var(--tableHeaderBg);
+  color: var(--tableHeaderTextColor);
+}
+
+.biz-data-grid__table:deep(.vxe-header--column) {
+  color: var(--tableHeaderTextColor);
+}
+
+.biz-data-grid__table:deep(.vxe-table--body-wrapper),
+.biz-data-grid__table:deep(.vxe-table--empty-block),
+.biz-data-grid__table:deep(.vxe-table--empty-placeholder) {
+  background-color: var(--app-surface-bg);
+  color: var(--el-text-color-regular);
+}
+
+.biz-data-grid__table:deep(.vxe-header--column .vxe-cell),
+.biz-data-grid__table:deep(.vxe-header--column .vxe-cell--wrapper),
+.biz-data-grid__table:deep(.vxe-header--column .vxe-cell--title) {
+  overflow: visible;
+}
+
+.biz-data-grid__table:deep(.vxe-header--column .vxe-cell--wrapper) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.biz-data-grid__table:deep(.vxe-header--column .vxe-cell--title) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .biz-data-grid__header {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  max-width: 100%;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
 }
 
 .biz-data-grid__title {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.biz-data-grid__title.is-sortable {
+  cursor: pointer;
+}
+
+.biz-data-grid__sort,
 .biz-data-grid__icon {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
   padding: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--el-text-color-secondary);
   cursor: pointer;
+}
+
+.biz-data-grid__sort {
+  flex-direction: column;
+  width: 18px;
+  height: 24px;
+  color: var(--el-text-color-regular);
+}
+
+.biz-data-grid__sort .el-icon {
+  width: 14px;
+  height: 12px;
+  font-size: 12px;
+  line-height: 12px;
+}
+
+.biz-data-grid__sort.is-asc .biz-data-grid__sort-down,
+.biz-data-grid__sort.is-desc .biz-data-grid__sort-up {
+  color: var(--el-text-color-placeholder);
+}
+
+.biz-data-grid__sort.is-asc .biz-data-grid__sort-up,
+.biz-data-grid__sort.is-desc .biz-data-grid__sort-down,
+.biz-data-grid__sort:hover {
+  color: var(--el-color-primary);
+}
+
+.biz-data-grid__icon {
+  width: 22px;
+  height: 22px;
+  color: var(--el-text-color-secondary);
 }
 
 .biz-data-grid__icon.is-active,

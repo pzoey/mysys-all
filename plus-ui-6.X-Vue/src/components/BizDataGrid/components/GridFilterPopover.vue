@@ -7,11 +7,17 @@
     :width="320"
     :teleported="true"
     popper-class="biz-grid-filter-popper"
-    :popper-style="{ zIndex: 1000002 }"
+    :popper-style="{ zIndex: FILTER_POPPER_Z_INDEX }"
   >
     <div class="grid-filter-panel" @mousedown.stop>
       <template v-if="column?.filterType === 'text'">
-        <el-select v-model="draftOperator" class="grid-filter-panel__operator">
+        <el-select
+          v-model="draftOperator"
+          class="grid-filter-panel__operator"
+          teleported
+          popper-class="biz-grid-filter-select"
+          :popper-style="{ zIndex: FILTER_DROPDOWN_Z_INDEX }"
+        >
           <el-option v-for="item in operatorOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-input v-model="draftText" clearable placeholder="请输入" @keyup.enter="apply" />
@@ -41,6 +47,9 @@
 <script setup lang="ts">
 import { TEXT_OPERATOR_OPTIONS, buildDisplayValue } from '../filterTypes';
 import type { BizGridColumn, GridFilterCondition, GridTextOperator } from '../types';
+
+const FILTER_POPPER_Z_INDEX = 1000002;
+const FILTER_DROPDOWN_Z_INDEX = 1000003;
 
 const props = defineProps<{
   visible: boolean;
@@ -164,19 +173,28 @@ const apply = () => {
   close();
 };
 
+const eventElement = (target: EventTarget | null) => {
+  if (target instanceof Element) {
+    return target;
+  }
+  if (target instanceof Node) {
+    return target.parentElement;
+  }
+  return null;
+};
+
 const onDocumentPointer = (event: Event) => {
   if (!props.visible) {
     return;
   }
-  const target = event.target as Node | null;
-  if (!target) {
+  const element = eventElement(event.target);
+  if (!element) {
     return;
   }
-  if (props.anchor?.contains(target)) {
+  if (props.anchor?.contains(element)) {
     return;
   }
-  const popper = document.querySelector('.biz-grid-filter-popper');
-  if (popper?.contains(target)) {
+  if (element.closest('.biz-grid-filter-popper, .biz-grid-filter-select')) {
     return;
   }
   close();
@@ -215,5 +233,15 @@ onBeforeUnmount(() => {
 .grid-filter-panel__actions {
   display: flex;
   justify-content: flex-end;
+}
+</style>
+
+<style lang="scss">
+.biz-grid-filter-popper.el-popper {
+  overflow: visible;
+}
+
+.biz-grid-filter-select.el-popper {
+  z-index: 1000003 !important;
 }
 </style>

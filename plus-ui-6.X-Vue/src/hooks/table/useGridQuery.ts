@@ -71,6 +71,27 @@ export function useGridQuery(initial?: { pageSize?: number }) {
     pageNum.value = page;
   };
 
+  const replaceState = (next: Partial<GridQueryState> & { keyword?: string }) => {
+    if (typeof next.pageSize === 'number' && next.pageSize > 0) {
+      pageSize.value = next.pageSize;
+    }
+    if (typeof next.pageNum === 'number' && next.pageNum > 0) {
+      pageNum.value = next.pageNum;
+    }
+    if (typeof next.keyword === 'string') {
+      keyword.value = next.keyword;
+    }
+    if (next.filters) {
+      filters.value = next.filters.map(item => ({
+        ...item,
+        value: Array.isArray(item.value) ? [...item.value] : item.value
+      }));
+    }
+    if ('sort' in next) {
+      sort.value = next.sort ? { ...next.sort } : undefined;
+    }
+  };
+
   return {
     pageNum,
     pageSize,
@@ -84,7 +105,8 @@ export function useGridQuery(initial?: { pageSize?: number }) {
     clearQuery,
     setKeyword,
     setSort,
-    setPage
+    setPage,
+    replaceState
   };
 }
 
