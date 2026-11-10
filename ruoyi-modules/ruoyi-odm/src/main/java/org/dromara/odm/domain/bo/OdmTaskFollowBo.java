@@ -66,4 +66,8 @@ public class OdmTaskFollowBo implements Serializable {
     private Integer pauseDaysAccum;
     private String status;
     private String remark;
+    /** 快捷筛选：initiated 我发起的 / received 我收到的 / collaborated 我协同的 */
+    private String mineScope;
+    /** 所属线索任务的业务阶段，仅列表查询使用 */
+    private String businessStage;
 }

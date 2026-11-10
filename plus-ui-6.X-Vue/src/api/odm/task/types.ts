@@ -45,6 +45,7 @@ export interface OdmTaskQuery extends PageQuery {
   businessStage?: string;
   manageStatus?: string;
   status?: string;
+  pendingPromote?: boolean;
 }
 
 export interface OdmTaskForm {

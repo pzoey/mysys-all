@@ -58,4 +58,6 @@ public class OdmTaskBo implements Serializable {
     private Long acceptUserId;
     private String status;
     private String remark;
+    /** 待推进：进行中、主责是我、项目未暂停或终止、该任务下没有未删除跟进 */
+    private Boolean pendingPromote;
 }

@@ -114,8 +114,20 @@ const execLabel = (v?: string) => execOptions.find((o) => o.v === v)?.l || v || 
 const loading = ref(false); const saving = ref(false); const activeTab = ref('diff');
 const formRef = ref<ElFormInstance>(); const form = ref<OdmFollowVO>({} as OdmFollowVO);
 const rules = { followTitle: [{ required: true, message: '标题不能为空', trigger: 'blur' }] };
-const followId = computed(() => route.params.followId as string);
+const pickRouteValue = (v: unknown): string => {
+  if (Array.isArray(v)) v = v[0];
+  return v == null ? '' : String(v).trim();
+};
+const isBizId = (v: string) => /^\d+$/.test(v);
+const followId = computed(() => {
+  const candidates = [route.params.followId, route.query.id, route.query.followId].map(pickRouteValue).filter(Boolean);
+  return candidates.find(isBizId) || candidates[0] || '';
+});
 const loadDetail = async () => {
+  if (!followId.value || !isBizId(followId.value)) {
+    form.value = {} as OdmFollowVO;
+    return;
+  }
   loading.value = true;
   try { form.value = (await getOdmFollow(followId.value)).data || ({} as OdmFollowVO); }
   finally { loading.value = false; }
@@ -151,5 +163,5 @@ const doCancel = async () => {
   await loadDetail();
 };
 const goBack = () => { router.push('/odm/follow'); };
-onMounted(loadDetail); watch(() => route.params.followId, () => loadDetail());
+onMounted(loadDetail); watch(followId, (id, prev) => { if (id && id !== prev) loadDetail(); });
 </script>

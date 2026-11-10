@@ -115,14 +115,40 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
     }
 
     private LambdaQueryWrapper<OdmTaskFollow> buildQueryWrapper(OdmTaskFollowBo bo) {
-        return Wrappers.<OdmTaskFollow>lambdaQuery()
+        LambdaQueryWrapper<OdmTaskFollow> lqw = Wrappers.<OdmTaskFollow>lambdaQuery()
             .eq(bo.getTaskId() != null, OdmTaskFollow::getTaskId, bo.getTaskId())
             .eq(bo.getProjectId() != null, OdmTaskFollow::getProjectId, bo.getProjectId())
             .like(StringUtils.isNotBlank(bo.getFollowTitle()), OdmTaskFollow::getFollowTitle, bo.getFollowTitle())
             .eq(StringUtils.isNotBlank(bo.getFollowType()), OdmTaskFollow::getFollowType, bo.getFollowType())
             .eq(StringUtils.isNotBlank(bo.getExecStatus()), OdmTaskFollow::getExecStatus, bo.getExecStatus())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), OdmTaskFollow::getStatus, bo.getStatus())
-            .orderByDesc(OdmTaskFollow::getFollowId);
+            .eq(StringUtils.isNotBlank(bo.getStatus()), OdmTaskFollow::getStatus, bo.getStatus());
+        applyMineScope(lqw, bo);
+        applyBusinessStage(lqw, bo);
+        return lqw.orderByDesc(OdmTaskFollow::getFollowId);
+    }
+
+    private void applyMineScope(LambdaQueryWrapper<OdmTaskFollow> lqw, OdmTaskFollowBo bo) {
+        if (bo == null || StringUtils.isBlank(bo.getMineScope())) {
+            return;
+        }
+        Long userId = LoginHelper.getUserId();
+        String scope = bo.getMineScope();
+        if ("initiated".equals(scope)) {
+            lqw.eq(OdmTaskFollow::getInitiatorUserId, userId)
+                .notIn(OdmTaskFollow::getExecStatus, "5", "6");
+        } else if ("received".equals(scope)) {
+            lqw.eq(OdmTaskFollow::getMainUserId, userId)
+                .notIn(OdmTaskFollow::getExecStatus, "5", "6");
+        } else if ("collaborated".equals(scope)) {
+            lqw.apply("EXISTS (SELECT 1 FROM odm_biz_party p WHERE p.del_flag = '0' AND p.biz_type = 'follow' AND p.role_type = 'collaborator' AND p.user_id = {0} AND p.biz_id = odm_task_follow.follow_id)", userId);
+        }
+    }
+
+    private void applyBusinessStage(LambdaQueryWrapper<OdmTaskFollow> lqw, OdmTaskFollowBo bo) {
+        if (bo == null || StringUtils.isBlank(bo.getBusinessStage())) {
+            return;
+        }
+        lqw.apply("EXISTS (SELECT 1 FROM odm_task t WHERE t.del_flag = '0' AND t.task_id = odm_task_follow.task_id AND t.business_stage = {0})", bo.getBusinessStage());
     }
 
     @Override

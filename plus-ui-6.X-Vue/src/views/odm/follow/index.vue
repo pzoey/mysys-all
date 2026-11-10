@@ -17,6 +17,19 @@
             <el-option v-for="o in execOptions" :key="o.v" :label="o.l" :value="o.v" />
           </el-select>
         </el-form-item>
+        <el-form-item label="任务阶段">
+          <el-select v-model="queryParams.businessStage" clearable style="width: 140px">
+            <el-option v-for="o in stageOptions" :key="o.v" :label="o.l" :value="o.v" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="范围">
+          <el-radio-group v-model="queryParams.mineScope" @change="handleQuery">
+            <el-radio-button value="">全部</el-radio-button>
+            <el-radio-button value="initiated">我发起的</el-radio-button>
+            <el-radio-button value="received">我收到的</el-radio-button>
+            <el-radio-button value="collaborated">我协同的</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
           <el-button icon="Refresh" @click="resetQuery">重置</el-button>
@@ -107,6 +120,7 @@ import type { OdmFollowForm, OdmFollowQuery, OdmFollowVO } from '@/api/odm/follo
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const router = useRouter(); const route = useRoute();
 const followTypeOptions = [{ v: '1', l: '方案设计' }, { v: '2', l: '产品报价' }, { v: '3', l: '产品打样' }, { v: '4', l: '订单需求评审' }];
+const stageOptions = [{ v: '1', l: '需求沟通' }, { v: '2', l: '方案' }, { v: '3', l: '打样' }, { v: '4', l: '报价' }, { v: '5', l: '下单' }, { v: '6', l: '生产' }, { v: '7', l: '完结' }];
 const matrixTypes = ref<Array<{ value: string; label: string; disabled?: string }>>([...followTypeOptions.map(o=>({value:o.v,label:o.l}))]);
 const isAdvance = ref(false);
 const onTaskChange = async (taskId?: string | number) => {
@@ -125,7 +139,7 @@ const ids = ref<Array<string | number>>([]); const multiple = ref(true); const f
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const initForm: OdmFollowForm = { followTitle: '', followType: '1', execStatus: '1', status: '0' };
 const form = ref<OdmFollowForm>({ ...initForm });
-const queryParams = reactive<OdmFollowQuery>({ pageNum: 1, pageSize: 10 });
+const queryParams = reactive<OdmFollowQuery>({ pageNum: 1, pageSize: 10, mineScope: '' });
 const rules = computed(() => ({
   taskId: [{ required: true, message: '任务不能为空', trigger: 'change' }],
   followTitle: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
@@ -134,7 +148,7 @@ const rules = computed(() => ({
 const loadTasks = async () => { const res = await optionOdmTask(); taskOptions.value = res.data || []; };
 const getList = async () => { loading.value = true; const res = await listOdmFollow(queryParams); dataList.value = res.data.rows; total.value = res.data.total; loading.value = false; };
 const handleQuery = () => { queryParams.pageNum = 1; getList(); };
-const resetQuery = () => { queryParams.taskId = undefined; queryParams.followType = undefined; queryParams.execStatus = undefined; handleQuery(); };
+const resetQuery = () => { queryParams.taskId = undefined; queryParams.followType = undefined; queryParams.execStatus = undefined; queryParams.businessStage = undefined; queryParams.mineScope = ''; handleQuery(); };
 const onSel = (sel: OdmFollowVO[]) => { ids.value = sel.map((i) => i.followId); multiple.value = !sel.length; };
 const handleAdd = async (advance: boolean) => {
   isAdvance.value = advance;

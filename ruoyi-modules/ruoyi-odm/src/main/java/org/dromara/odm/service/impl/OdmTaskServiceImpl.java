@@ -17,6 +17,7 @@ import org.dromara.odm.mapper.OdmProjectMapper;
 import org.dromara.odm.mapper.OdmTaskMapper;
 import org.dromara.odm.service.IOdmTaskService;
 import org.dromara.odm.util.OdmOverdueUtils;
+import org.dromara.common.satoken.utils.LoginHelper;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -94,16 +95,23 @@ public class OdmTaskServiceImpl implements IOdmTaskService {
     }
 
     private LambdaQueryWrapper<OdmTask> buildQueryWrapper(OdmTaskBo bo) {
-        return Wrappers.<OdmTask>lambdaQuery()
+        boolean pending = bo != null && Boolean.TRUE.equals(bo.getPendingPromote());
+        LambdaQueryWrapper<OdmTask> lqw = Wrappers.<OdmTask>lambdaQuery()
             .eq(bo.getProjectId() != null, OdmTask::getProjectId, bo.getProjectId())
             .eq(bo.getCustomerId() != null, OdmTask::getCustomerId, bo.getCustomerId())
             .like(StringUtils.isNotBlank(bo.getTaskCode()), OdmTask::getTaskCode, bo.getTaskCode())
             .like(StringUtils.isNotBlank(bo.getTaskName()), OdmTask::getTaskName, bo.getTaskName())
             .eq(StringUtils.isNotBlank(bo.getTaskType()), OdmTask::getTaskType, bo.getTaskType())
             .eq(StringUtils.isNotBlank(bo.getBusinessStage()), OdmTask::getBusinessStage, bo.getBusinessStage())
-            .eq(StringUtils.isNotBlank(bo.getManageStatus()), OdmTask::getManageStatus, bo.getManageStatus())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), OdmTask::getStatus, bo.getStatus())
-            .orderByDesc(OdmTask::getTaskId);
+            .eq(!pending && StringUtils.isNotBlank(bo.getManageStatus()), OdmTask::getManageStatus, bo.getManageStatus())
+            .eq(StringUtils.isNotBlank(bo.getStatus()), OdmTask::getStatus, bo.getStatus());
+        if (pending) {
+            lqw.eq(OdmTask::getManageStatus, "2")
+                .eq(OdmTask::getOwnerUserId, LoginHelper.getUserId())
+                .apply("EXISTS (SELECT 1 FROM odm_project p WHERE p.del_flag = '0' AND p.project_id = odm_task.project_id AND p.manage_status NOT IN ('3', '5'))")
+                .apply("NOT EXISTS (SELECT 1 FROM odm_task_follow f WHERE f.del_flag = '0' AND f.task_id = odm_task.task_id)");
+        }
+        return lqw.orderByDesc(OdmTask::getTaskId);
     }
 
     @Override

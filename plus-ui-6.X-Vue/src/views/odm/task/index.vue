@@ -14,6 +14,9 @@
           </el-select>
         </el-form-item>
         <el-form-item>
+          <el-checkbox v-model="queryParams.pendingPromote" @change="handleQuery">待推进</el-checkbox>
+        </el-form-item>
+        <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
           <el-button icon="Refresh" @click="resetQuery">重置</el-button>
         </el-form-item>
@@ -105,12 +108,12 @@ const ids = ref<Array<string | number>>([]); const multiple = ref(true); const f
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const initForm: OdmTaskForm = { taskName: '', taskType: '1', businessStage: '1', manageStatus: '1', currency: 'USD', status: '0' };
 const form = ref<OdmTaskForm>({ ...initForm });
-const queryParams = reactive<OdmTaskQuery>({ pageNum: 1, pageSize: 10 });
+const queryParams = reactive<OdmTaskQuery>({ pageNum: 1, pageSize: 10, pendingPromote: false });
 const rules = { projectId: [{ required: true, message: '项目不能为空', trigger: 'change' }], taskName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
 const loadProjects = async () => { const res = await optionOdmProject(); projectOptions.value = res.data || []; };
 const getList = async () => { loading.value = true; const res = await listOdmTask(queryParams); dataList.value = res.data.rows; total.value = res.data.total; loading.value = false; };
 const handleQuery = () => { queryParams.pageNum = 1; getList(); };
-const resetQuery = () => { queryParams.projectId = undefined; queryParams.taskName = undefined; queryParams.taskType = undefined; handleQuery(); };
+const resetQuery = () => { queryParams.projectId = undefined; queryParams.taskName = undefined; queryParams.taskType = undefined; queryParams.pendingPromote = false; handleQuery(); };
 const onSel = (sel: OdmTaskVO[]) => { ids.value = sel.map((i) => i.taskId); multiple.value = !sel.length; };
 const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; dialog.title = '新增线索任务'; };
 const handleUpdate = async (row: OdmTaskVO) => { const res = await getOdmTask(row.taskId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改线索任务'; };
