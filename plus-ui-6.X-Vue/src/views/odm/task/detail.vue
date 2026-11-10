@@ -64,6 +64,40 @@
             </el-table-column>
           </el-table>
         </el-tab-pane>
+        <el-tab-pane label="销售商品" name="sales">
+          <div class="mb-2">
+            <el-button v-hasPermi="['odm:salesProduct:add']" type="primary" plain icon="Plus" size="small" @click="goNewProduct">新增销售商品</el-button>
+            <el-button link type="primary" size="small" @click="router.push({ path: '/odm/sales-product', query: { taskId: taskId } })">打开列表</el-button>
+          </div>
+          <el-table border :data="productList" v-loading="tabLoading">
+            <el-table-column label="编号" prop="productCode" min-width="140">
+              <template #default="{ row }"><el-button link type="primary" @click="router.push(`/odm/sales-product-detail/${row.productId}`)">{{ row.productCode }}</el-button></template>
+            </el-table-column>
+            <el-table-column label="名称" prop="productName" min-width="140" show-overflow-tooltip />
+            <el-table-column label="版本" prop="versionNo" width="70" align="center" />
+            <el-table-column label="有效" width="80" align="center"><template #default="{ row }"><el-tag v-if="row.isEffective==='1'" type="success">有效</el-tag><el-tag v-else type="info">历史</el-tag></template></el-table-column>
+            <el-table-column label="单位" prop="salesUnit" width="80" align="center" />
+            <el-table-column label="MOQ" prop="moq" width="80" align="right" />
+            <el-table-column label="构成价" prop="composePrice" width="100" align="right" />
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="订单需求" name="demand">
+          <div class="mb-2">
+            <el-button v-hasPermi="['odm:orderDemand:add']" type="primary" plain icon="Plus" size="small" @click="goNewDemand">新增订单需求</el-button>
+            <el-button link type="primary" size="small" @click="router.push({ path: '/odm/order-demand', query: { taskId: taskId } })">打开列表</el-button>
+          </div>
+          <el-table border :data="demandList" v-loading="tabLoading">
+            <el-table-column label="编号" prop="demandCode" min-width="140">
+              <template #default="{ row }"><el-button link type="primary" @click="router.push(`/odm/order-demand-detail/${row.demandId}`)">{{ row.demandCode }}</el-button></template>
+            </el-table-column>
+            <el-table-column label="客户PO" prop="poNum" min-width="120" />
+            <el-table-column label="下单日" prop="orderDate" width="110" />
+            <el-table-column label="交付日" prop="requestDeliveryDate" width="110" />
+            <el-table-column label="数量" prop="totalQty" width="90" align="right" />
+            <el-table-column label="金额" prop="totalAmount" width="110" align="right" />
+            <el-table-column label="币种" prop="currency" width="80" align="center" />
+          </el-table>
+        </el-tab-pane>
         <el-tab-pane label="客户确认" name="confirm">
           <el-form label-width="120px" class="max-w-xl">
             <el-form-item label="设计确认">
@@ -122,6 +156,10 @@ import type { OdmTaskVO } from '@/api/odm/task/types';
 import { useDict } from '@/utils/dict';
 import { advanceOdmFollow, availableOdmFollowTypes, listOdmFollow } from '@/api/odm/follow';
 import type { OdmFollowVO } from '@/api/odm/follow/types';
+import { listOdmSalesProductByTask } from '@/api/odm/salesProduct';
+import type { OdmSalesProductVO } from '@/api/odm/salesProduct/types';
+import { listOdmOrderDemandByTask } from '@/api/odm/orderDemand';
+import type { OdmOrderDemandVO } from '@/api/odm/orderDemand/types';
 import OdmPartyPanel from '@/views/odm/components/OdmPartyPanel.vue';
 import OdmFilePanel from '@/views/odm/components/OdmFilePanel.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -138,6 +176,7 @@ const followTypeLabel = (v?: string) => followTypeOptions.find((o) => o.v === v)
 const execLabel = (v?: string) => execOptions.find((o) => o.v === v)?.l || v || '-';
 const loading = ref(false); const saving = ref(false); const tabLoading = ref(false); const activeTab = ref('follows');
 const formRef = ref<ElFormInstance>(); const form = ref<OdmTaskVO>({} as OdmTaskVO); const followList = ref<OdmFollowVO[]>([]);
+const productList = ref<OdmSalesProductVO[]>([]); const demandList = ref<OdmOrderDemandVO[]>([]);
 const rules = { taskName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
 const taskId = computed(() => route.params.taskId as string);
 const advanceVisible = ref(false); const advanceSaving = ref(false);
@@ -151,9 +190,14 @@ const advanceRules = {
 };
 const loadTabs = async () => {
   tabLoading.value = true;
-  try { followList.value = (await listOdmFollow({ pageNum: 1, pageSize: 200, taskId: taskId.value })).data.rows || []; }
-  finally { tabLoading.value = false; }
+  try {
+    followList.value = (await listOdmFollow({ pageNum: 1, pageSize: 200, taskId: taskId.value })).data.rows || [];
+    productList.value = (await listOdmSalesProductByTask(taskId.value)).data || [];
+    demandList.value = (await listOdmOrderDemandByTask(taskId.value)).data || [];
+  } finally { tabLoading.value = false; }
 };
+const goNewProduct = () => { router.push({ path: '/odm/sales-product-detail/0', query: { taskId: taskId.value } }); };
+const goNewDemand = () => { router.push({ path: '/odm/order-demand-detail/0', query: { taskId: taskId.value } }); };
 const loadDetail = async () => {
   loading.value = true;
   try { form.value = (await getOdmTask(taskId.value)).data || ({} as OdmTaskVO); await loadTabs(); }
