@@ -24,14 +24,14 @@ const emit = defineEmits<{
   display: inline-flex;
   align-items: center;
   max-width: 280px;
-  height: 26px;
+  height: var(--biz-grid-chip-height, 26px);
   padding: 0 6px 0 8px;
   border: 1px solid var(--el-color-primary-light-5);
   border-radius: 999px;
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--biz-grid-font-size, 12px);
 }
 
 .grid-filter-chip__text {

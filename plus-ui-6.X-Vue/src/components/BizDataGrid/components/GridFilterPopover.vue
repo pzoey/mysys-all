@@ -37,8 +37,8 @@
         <el-empty v-if="!filteredOptions.length" :image-size="48" description="没有匹配的选项" />
       </template>
       <div class="grid-filter-panel__actions">
-        <el-button size="small" @click="cancel">取消</el-button>
-        <el-button size="small" type="primary" @click="apply">确定</el-button>
+        <el-button @click="cancel">取消</el-button>
+        <el-button type="primary" @click="apply">确定</el-button>
       </div>
     </div>
   </el-popover>
@@ -69,7 +69,12 @@ const draftValues = ref<Array<string | number>>([]);
 const draftSingle = ref<string | number>();
 const optionKeyword = ref('');
 
-const multiple = computed(() => props.column?.filterType === 'enum');
+const multiple = computed(() => {
+  if (typeof props.column?.multiple === 'boolean') {
+    return props.column.multiple;
+  }
+  return props.column?.filterType === 'enum';
+});
 const operatorOptions = computed(() => {
   const allowed = props.column?.operators?.length ? props.column.operators : (['contains', 'eq'] as GridTextOperator[]);
   return TEXT_OPERATOR_OPTIONS.filter(item => allowed.includes(item.value));

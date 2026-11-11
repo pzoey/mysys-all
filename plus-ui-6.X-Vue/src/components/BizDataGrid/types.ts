@@ -42,6 +42,10 @@ export interface BizGridColumn {
   /** 筛选条件使用的字段。展示列和查询字段不一致时使用，例如客户名称列按 customerId 筛选 */
   filterField?: string;
   filterType?: 'text' | 'enum' | 'remote';
+  /**
+   * enum 默认多选。后端只支持单个等值时设为 false。
+   */
+  multiple?: boolean;
   operators?: GridTextOperator[];
   options?: GridFilterOption[];
   slot?: string;

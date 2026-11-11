@@ -88,6 +88,10 @@ declare global {
   interface PageQuery {
     pageNum: number;
     pageSize: number;
+    /** 传给 PageQuery 的排序列，后端按白名单或转下划线处理 */
+    orderByColumn?: string;
+    /** asc 或 desc */
+    isAsc?: string;
   }
   interface LayoutSetting {
     /**
@@ -103,6 +107,11 @@ declare global {
      * 是否持久化标签页
      */
     tagsViewPersist: boolean;
+    /**
+     * 用户在布局设置里保存过标签持久化开关。
+     * 没有该标记时，历史 localStorage 里的 false 只是旧默认值。
+     */
+    tagsViewPersistChosen?: boolean;
     /**
      * 显示页签图标
      */

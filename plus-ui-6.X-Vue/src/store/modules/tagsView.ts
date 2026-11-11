@@ -30,6 +30,21 @@ const normalizeVisitedView = (view: RouteLocationNormalized): TagView => {
   });
 };
 
+const plainMeta = (meta?: RouteMeta): RouteMeta | undefined => {
+  if (!meta) {
+    return undefined;
+  }
+  const link = meta.link;
+  return {
+    title: typeof meta.title === 'string' ? meta.title : undefined,
+    icon: typeof meta.icon === 'string' ? meta.icon : undefined,
+    affix: meta.affix === true,
+    noCache: meta.noCache === true,
+    link: typeof link === 'string' ? link : undefined,
+    activeMenu: typeof meta.activeMenu === 'string' ? meta.activeMenu : undefined
+  };
+};
+
 const saveVisitedViews = (views: any[]) => {
   if (!isPersistEnabled()) {
     return;
@@ -40,13 +55,17 @@ const saveVisitedViews = (views: any[]) => {
     .map(view => ({
       path: view.path,
       fullPath: view.fullPath,
-      name: view.name,
+      name: typeof view.name === 'string' ? view.name : view.name != null ? String(view.name) : undefined,
       title: (view as any).title || view.meta?.title || 'no-name',
       query: view.query,
-      meta: view.meta
+      meta: plainMeta(view.meta)
     }));
 
-  localStorage.setItem(PERSIST_KEY, JSON.stringify(payload));
+  try {
+    localStorage.setItem(PERSIST_KEY, JSON.stringify(payload));
+  } catch {
+    // 配额不足时放弃写入，不打断导航。
+  }
 };
 
 const loadVisitedViews = (): PersistedTagView[] => {
@@ -129,7 +148,20 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   };
 
   const addVisitedView = (view: RouteLocationNormalized): void => {
-    if (visitedViews.value.some((v: RouteLocationNormalized) => v.path === view.path)) return;
+    const existing = visitedViews.value.find(item => item.path === view.path);
+    if (existing) {
+      const liveName = view.name;
+      if (liveName != null && existing.name !== liveName) {
+        existing.name = liveName;
+        existing.fullPath = view.fullPath;
+        existing.query = view.query;
+        existing.meta = { ...existing.meta, ...plainMeta(view.meta) };
+        (existing as TagView).title = (view.meta?.title as string) || (existing as TagView).title;
+        saveVisitedViews(visitedViews.value);
+        rebuildCachedViews();
+      }
+      return;
+    }
     visitedViews.value.push(normalizeVisitedView(view));
     saveVisitedViews(visitedViews.value);
   };
@@ -149,9 +181,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     addCachedView(view);
   };
 
-  const loadPersistedViews = (): void => {
-    loadVisitedViews().forEach(view => {
-      if (visitedViews.value.some(item => item.path === view.path)) {
+  const loadPersistedViews = (normalize?: (view: PersistedTagView) => PersistedTagView | null): void => {
+    loadVisitedViews().forEach(raw => {
+      const view = normalize ? normalize(raw) : raw;
+      if (!view?.path || visitedViews.value.some(item => item.path === view.path)) {
         return;
       }
 

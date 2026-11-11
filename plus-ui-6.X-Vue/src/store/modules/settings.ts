@@ -4,8 +4,10 @@ import { ref } from 'vue';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
 import defaultSettings from '@/settings';
 import { useDynamicTitle } from '@/utils/dynamicTitle';
+import { applyTagsViewPersistMigration } from '@/utils/tagsViewPersist';
 
 export const useSettingsStore = defineStore('setting', () => {
+  applyTagsViewPersistMigration();
   const storageSetting = useStorage<LayoutSetting>('layout-setting', {
     tagsView: defaultSettings.tagsView,
     tagsViewPersist: defaultSettings.tagsViewPersist,
