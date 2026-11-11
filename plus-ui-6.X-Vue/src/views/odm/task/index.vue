@@ -19,7 +19,7 @@
       :data="dataList"
       :loading="loading"
       :total="total"
-      action-width="150"
+      action-width="200"
       @query="loadList"
       @selection-change="onSel"
     >
@@ -36,7 +36,8 @@
         <span v-else>-</span>
       </template>
       <template #actions="{ row }">
-        <el-button v-hasPermi="['odm:task:query']" link type="primary" @click="goDetail(row)">详情</el-button>
+        <el-button v-hasPermi="[odmPerm.taskQuery]" link type="primary" @click="goDetail(row)">详情</el-button>
+        <el-button v-hasPermi="[odmPerm.followList]" link type="primary" @click="goFollows(row)">跟进</el-button>
         <el-button v-hasPermi="['odm:task:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
         <el-button v-hasPermi="['odm:task:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
       </template>
@@ -75,6 +76,7 @@
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
 import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { idFilter, odmNav, odmPerm, queryText } from '@/views/odm/objectNav';
 import { optionOdmProject } from '@/api/odm/project';
 import type { OdmProjectVO } from '@/api/odm/project/types';
 import { addOdmTask, delOdmTask, getOdmTask, listOdmTask, updateOdmTask } from '@/api/odm/task';
@@ -83,6 +85,7 @@ import { useDict } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sbu } = toRefs<any>(useDict('sbu'));
+const route = useRoute();
 const router = useRouter();
 const taskTypeOptions = [{ v: '1', l: '新产品开发' }, { v: '2', l: '产品升级更新' }, { v: '3', l: '翻单任务' }];
 const stageOptions = [{ v: '1', l: '需求沟通' }, { v: '2', l: '方案' }, { v: '3', l: '打样' }, { v: '4', l: '报价' }, { v: '5', l: '下单' }, { v: '6', l: '生产' }, { v: '7', l: '完结' }];
@@ -139,6 +142,10 @@ const toTaskQuery = (state: GridQueryState): OdmTaskQuery => {
       query.pendingPromote = true;
     } else if (filter.field === 'projectId' && filter.operator === 'eq' && value != null && value !== '') {
       query.projectId = value as string | number;
+    } else if (filter.field === 'customerId' && filter.operator === 'eq' && value != null && value !== '') {
+      query.customerId = value as string | number;
+    } else if (filter.field === 'brandId' && filter.operator === 'eq' && value != null && value !== '') {
+      query.brandId = value as string | number;
     } else if (filter.field === 'taskCode' && filter.operator === 'contains') {
       query.taskCode = String(filter.value ?? '');
     } else if (filter.field === 'taskName' && filter.operator === 'contains') {
@@ -176,8 +183,33 @@ const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; d
 const handleUpdate = async (row: OdmTaskVO) => { const res = await getOdmTask(row.taskId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改线索任务'; };
 const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.taskId) await updateOdmTask(form.value); else await addOdmTask(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; gridRef.value?.refresh(); }); };
 const handleDelete = async (row?: OdmTaskVO) => { const delIds = row?.taskId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmTask(delIds); proxy?.$modal.msgSuccess('删除成功'); gridRef.value?.refresh(); };
-const goDetail = (row: OdmTaskVO) => { router.push(`/odm/task-detail/${row.taskId}`); };
-onMounted(async () => { projectOptions.value = (await optionOdmProject()).data || []; });
+const goDetail = (row: OdmTaskVO) => { router.push(odmNav.taskDetail(row.taskId)); };
+const goFollows = (row: OdmTaskVO) => { router.push({ path: odmNav.followList, query: { taskId: row.taskId } }); };
+onMounted(async () => {
+  projectOptions.value = (await optionOdmProject()).data || [];
+  const projectId = queryText(route.query, 'projectId');
+  const customerId = queryText(route.query, 'customerId');
+  const brandId = queryText(route.query, 'brandId');
+  if (projectId) {
+    const project = projectOptions.value.find(item => String(item.projectId) === projectId);
+    const filter = idFilter('projectId', '项目', projectId);
+    if (project) {
+      filter.displayValue = `${project.projectCode} / ${project.projectName}`;
+    }
+    gridRef.value?.upsertExternalFilter(filter);
+  }
+  if (customerId) {
+    gridRef.value?.upsertExternalFilter(idFilter('customerId', '客户', customerId));
+  }
+  if (brandId) {
+    gridRef.value?.upsertExternalFilter(idFilter('brandId', '品牌', brandId));
+  }
+  if (route.query.openAdd === '1') {
+    form.value = { ...initForm, projectId: projectId || undefined };
+    dialog.visible = true;
+    dialog.title = '新增线索任务';
+  }
+});
 </script>
 
 <style scoped>

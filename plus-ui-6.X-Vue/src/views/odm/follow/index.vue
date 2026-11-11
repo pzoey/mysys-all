@@ -116,6 +116,7 @@
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
 import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { idFilter, odmNav, queryText } from '@/views/odm/objectNav';
 import { optionOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { addOdmFollow, advanceOdmFollow, availableOdmFollowTypes, delOdmFollow, getOdmFollow, listOdmFollow, migrateOdmFollowWorkflow, updateOdmFollow } from '@/api/odm/follow';
@@ -211,6 +212,8 @@ const toFollowQuery = (state: GridQueryState): OdmFollowQuery => {
     const value = singleValue(filter.value);
     if (filter.field === 'taskId' && filter.operator === 'eq' && value != null && value !== '') {
       query.taskId = value as string | number;
+    } else if (filter.field === 'projectId' && filter.operator === 'eq' && value != null && value !== '') {
+      query.projectId = value as string | number;
     } else if (filter.field === 'followTitle' && filter.operator === 'contains') {
       query.followTitle = String(filter.value ?? '');
     } else if (filter.field === 'followType' && filter.operator === 'eq' && value != null && value !== '') {
@@ -306,7 +309,7 @@ const handleMigrate = async () => {
   }
   gridRef.value?.refresh();
 };
-const goDetail = (row: OdmFollowVO) => { router.push(`/odm/follow-detail/${row.followId}`); };
+const goDetail = (row: OdmFollowVO) => { router.push(odmNav.followDetail(row.followId)); };
 const taskLabel = (id: string) => {
   const task = taskOptions.value.find(item => String(item.taskId) === id);
   return task ? `${task.taskCode || task.taskId} / ${task.taskName}` : id;
@@ -317,9 +320,15 @@ onMounted(async () => {
   } finally {
     const raw = route.query.taskId;
     const taskId = Array.isArray(raw) ? raw[0] : raw;
+    const filters: GridFilterCondition[] = [];
     if (taskId) {
-      seedFilters.value = [{ id: 'taskId', field: 'taskId', fieldLabel: '任务', operator: 'eq', value: String(taskId), displayValue: taskLabel(String(taskId)) }];
+      filters.push({ id: 'taskId', field: 'taskId', fieldLabel: '任务', operator: 'eq', value: String(taskId), displayValue: taskLabel(String(taskId)) });
     }
+    const projectId = queryText(route.query, 'projectId');
+    if (projectId) {
+      filters.push(idFilter('projectId', '项目', projectId));
+    }
+    seedFilters.value = filters;
     gridReady.value = true;
   }
   if (route.query.openAdd === '1') {

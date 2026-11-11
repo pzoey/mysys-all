@@ -2,7 +2,7 @@
  * 常驻页签上限。KeepAlive 的 max 与页签数量使用同一个常量，
  * 避免 LRU 淘汰仍然打开的页面。
  */
-export const TAGS_VIEW_MAX = 15;
+export const TAGS_VIEW_MAX = 20;
 
 export const TAGS_VIEW_LIMIT_MESSAGE = '当前常驻页签已达到上限，请先关闭不需要的页签';
 

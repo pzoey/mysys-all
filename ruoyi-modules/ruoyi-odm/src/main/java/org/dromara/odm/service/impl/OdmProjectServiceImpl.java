@@ -87,6 +87,7 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
         lqw.like(StringUtils.isNotBlank(bo.getCustomerName()), OdmProject::getCustomerName, bo.getCustomerName());
         lqw.eq(bo.getCustomerId() != null, OdmProject::getCustomerId, bo.getCustomerId());
         lqw.eq(bo.getBrandId() != null, OdmProject::getBrandId, bo.getBrandId());
+        lqw.eq(bo.getSalesCountryId() != null, OdmProject::getSalesCountryId, bo.getSalesCountryId());
         lqw.eq(StringUtils.isNotBlank(bo.getProjectStage()), OdmProject::getProjectStage, bo.getProjectStage());
         applyManageStatus(lqw, bo);
         lqw.eq(StringUtils.isNotBlank(bo.getStatus()), OdmProject::getStatus, bo.getStatus());

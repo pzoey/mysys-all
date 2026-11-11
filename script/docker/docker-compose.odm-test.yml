@@ -1,0 +1,33 @@
+# 只给本机或隔离测试机使用。不要把下面的端口指到正式 RDS 或正式 Redis。
+services:
+  mysql:
+    image: mysql:8.4.9
+    container_name: odm-test-mysql
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: odm-test-only
+      MYSQL_DATABASE: ry-vue-test
+      MYSQL_USER: ryvue
+      MYSQL_PASSWORD: odm-test-only
+    ports:
+      - "3307:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --explicit_defaults_for_timestamp=true
+      - --lower_case_table_names=1
+    volumes:
+      - odm-test-mysql:/var/lib/mysql
+
+  redis:
+    image: redis:8.6.3
+    container_name: odm-test-redis
+    command: ["redis-server", "--requirepass", "odm-test-only"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - odm-test-redis:/data
+
+volumes:
+  odm-test-mysql:
+  odm-test-redis:

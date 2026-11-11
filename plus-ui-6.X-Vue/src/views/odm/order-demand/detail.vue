@@ -13,9 +13,13 @@
         <el-row :gutter="12">
           <el-col :span="8">
             <el-form-item label="所属任务" prop="taskId">
-              <el-select v-model="form.taskId" filterable style="width:100%" :disabled="!!form.demandId" @change="onTaskChange">
-                <el-option v-for="t in taskOptions" :key="t.taskId" :label="`${t.taskCode || t.taskId} / ${t.taskName}`" :value="t.taskId" />
-              </el-select>
+              <div class="flex w-full gap-2">
+                <el-select v-model="form.taskId" filterable style="width:100%" :disabled="!!form.demandId" @change="onTaskChange">
+                  <el-option v-for="t in taskOptions" :key="t.taskId" :label="`${t.taskCode || t.taskId} / ${t.taskName}`" :value="t.taskId" />
+                </el-select>
+                <el-button v-if="form.taskId" v-hasPermi="[odmPerm.taskQuery]" link type="primary" @click="router.push(odmNav.taskDetail(form.taskId))">打开任务</el-button>
+                <el-button v-if="currentTask?.projectId" v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(currentTask.projectId))">打开项目</el-button>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="8"><el-form-item label="需求编号"><el-input :model-value="form.demandCode || '保存后由服务端生成'" disabled /></el-form-item></el-col>
@@ -31,7 +35,10 @@
       <template #header>下单明细（按一行录入；数量按销售单位；金额由服务端按所钉版本档价计算）</template>
       <el-form label-width="110px" class="max-w-3xl">
         <el-form-item label="销售商品">
-          <el-input :model-value="productLabel" disabled />
+          <div class="flex w-full gap-2">
+            <el-input :model-value="productLabel" disabled />
+            <el-button v-if="pinnedProduct?.productId" v-hasPermi="[odmPerm.salesProductQuery]" link type="primary" @click="router.push(odmNav.salesProductDetail(pinnedProduct.productId))">打开商品</el-button>
+          </div>
         </el-form-item>
         <el-form-item label="版本 / 单位">
           <el-input :model-value="versionLabel" disabled />
@@ -51,6 +58,7 @@
   </div>
 </template>
 <script setup lang="ts" name="OdmOrderDemandDetail">
+import { odmNav, odmPerm } from '@/views/odm/objectNav';
 import { optionOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { listOdmSalesProductByTask } from '@/api/odm/salesProduct';
@@ -67,6 +75,7 @@ const form = ref<OdmOrderDemandVO & OdmOrderDemandForm>({ poNum: '', lines: [] }
 const line = ref<OdmOrderDemandLineVO>({ orderQty: '' });
 const rules = { taskId: [{ required: true, message: '所属任务不能为空', trigger: 'change' }] };
 const demandId = computed(() => route.params.demandId as string);
+const currentTask = computed(() => taskOptions.value.find(item => String(item.taskId) === String(form.value.taskId)));
 const isCreate = computed(() => !demandId.value || demandId.value === '0' || demandId.value === 'new');
 const effectiveProduct = computed(() => products.value.find((p) => p.isEffective === '1'));
 const pinnedProduct = computed(() => {
@@ -144,12 +153,12 @@ const save = () => {
       } else {
         await addOdmOrderDemand(payload);
         proxy?.$modal.msgSuccess('保存成功');
-        router.replace('/odm/order-demand');
+        router.replace(odmNav.orderDemandList);
       }
     } finally { saving.value = false; }
   });
 };
-const goBack = () => { router.push('/odm/order-demand'); };
+const goBack = () => { router.push(odmNav.orderDemandList); };
 onMounted(loadDetail);
 const boundDemandPath = route.path;
 const boundDemandId = String(route.params.demandId ?? '');

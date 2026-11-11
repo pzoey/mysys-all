@@ -42,6 +42,7 @@
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
 import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { odmNav } from '@/views/odm/objectNav';
 import { optionOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { copyOdmSalesProduct, delOdmSalesProduct, listOdmSalesProduct } from '@/api/odm/salesProduct';
@@ -122,16 +123,16 @@ const handleAdd = () => {
   if (selectedTaskId.value != null) {
     query.taskId = selectedTaskId.value;
   }
-  router.push({ path: '/odm/sales-product-detail/0', query });
+  router.push({ path: odmNav.salesProductDetail(0), query });
 };
-const goDetail = (row: OdmSalesProductVO) => { router.push(`/odm/sales-product-detail/${row.productId}`); };
+const goDetail = (row: OdmSalesProductVO) => { router.push(odmNav.salesProductDetail(row.productId)); };
 const handleCopy = async (row: OdmSalesProductVO) => {
   await proxy?.$modal.confirm('确认复制为新的有效版本？当前有效版本将变为历史版本。');
   const res = await copyOdmSalesProduct(row.productId);
   proxy?.$modal.msgSuccess('已复制为新版本');
   gridRef.value?.refresh();
   if (res.data?.productId) {
-    router.push(`/odm/sales-product-detail/${res.data.productId}`);
+    router.push(odmNav.salesProductDetail(res.data.productId));
   }
 };
 const handleDelete = async (row?: OdmSalesProductVO) => {

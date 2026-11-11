@@ -1,6 +1,8 @@
 # ODM 跟进流程 odm_task_follow 发布说明
 
-本文件只说明如何在现有 Warm-Flow 设计器中发布流程，不代替数据库升级脚本。不要手工向 `flow_definition`、`flow_node`、`flow_skip` 插入数据。
+本文件说明跟进流程的编码。不要手工向 `flow_definition`、`flow_node`、`flow_skip` 插入数据。
+
+应用启动时 `OdmFollowFlowBootstrap` 会调用 `DefService.importDef` 和 `FlwDefinitionServiceImpl.publish` 发布 `odm_task_follow`。已发布且 `ext` 为 `odm-follow-graph:v1` 时不会再建第二条。也可以调用 `POST /odm/follow/bootstrapFlow`，权限为 `odm:follow:migrate`。只有 `upgrade=true` 才允许在图版本变化后导入新版本。设计器不再是发布的必经步骤。
 
 ## 必须遵守的编码
 

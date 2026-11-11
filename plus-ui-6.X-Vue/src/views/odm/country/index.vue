@@ -16,6 +16,7 @@
       :data="dataList"
       :loading="loading"
       :total="total"
+      action-width="180"
       @query="loadList"
       @selection-change="onSel"
     >
@@ -23,6 +24,7 @@
         <el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
       </template>
       <template #actions="{ row }">
+        <el-button v-hasPermi="[odmPerm.customerList]" link type="primary" @click="goCustomers(row)">客户</el-button>
         <el-button v-hasPermi="['odm:country:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
         <el-button v-hasPermi="['odm:country:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
       </template>
@@ -46,13 +48,16 @@
 </template>
 <script setup lang="ts" name="OdmCountry">
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
-import type { BizGridColumn, GridQueryState } from '@/components/BizDataGrid/types';
+import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { idFilter, odmNav, odmPerm, queryText } from '@/views/odm/objectNav';
 import { addOdmCountry, delOdmCountry, getOdmCountry, listOdmCountry, updateOdmCountry } from '@/api/odm/country';
 import type { OdmCountryForm, OdmCountryQuery, OdmCountryVO } from '@/api/odm/country/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const gridRef = ref<{ refresh: () => void }>();
+const route = useRoute();
+const router = useRouter();
+const gridRef = ref<{ refresh: () => void; upsertExternalFilter: (condition: GridFilterCondition) => void }>();
 const ids = ref<Array<string | number>>([]);
 const multiple = ref(true);
 const formRef = ref<ElFormInstance>();
@@ -90,6 +95,8 @@ const toCountryQuery = (state: GridQueryState): OdmCountryQuery => {
     } else if (filter.field === 'countryName') {
       query.countryName = String(filter.value ?? '');
       query.countryNameMatch = filter.operator === 'eq' ? 'eq' : 'like';
+    } else if (filter.field === 'countryId' && filter.operator === 'eq' && filter.value != null && filter.value !== '') {
+      query.countryId = filter.value as string | number;
     } else if (filter.field === 'status') {
       const values = Array.isArray(filter.value) ? filter.value : [filter.value];
       query.statuses = values.map(item => String(item)).filter(Boolean).join(',');
@@ -108,6 +115,13 @@ const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; d
 const handleUpdate = async (row: OdmCountryVO) => { const res = await getOdmCountry(row.countryId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改国家'; };
 const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.countryId) await updateOdmCountry(form.value); else await addOdmCountry(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; gridRef.value?.refresh(); }); };
 const handleDelete = async (row?: OdmCountryVO) => { const delIds = row?.countryId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmCountry(delIds); proxy?.$modal.msgSuccess('删除成功'); gridRef.value?.refresh(); };
+const goCustomers = (row: OdmCountryVO) => { router.push({ path: odmNav.customerList, query: { countryId: row.countryId } }); };
+onMounted(() => {
+  const countryId = queryText(route.query, 'countryId');
+  if (countryId) {
+    gridRef.value?.upsertExternalFilter(idFilter('countryId', '国家', countryId));
+  }
+});
 </script>
 
 <style scoped>

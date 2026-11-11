@@ -16,14 +16,19 @@
       :data="dataList"
       :loading="loading"
       :total="total"
-      action-width="120"
+      action-width="200"
       @query="loadList"
       @selection-change="onSel"
     >
       <template #status="{ row }">
         <el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
       </template>
+      <template #customer="{ row }">
+        <el-button v-if="row.customerId" v-hasPermi="[odmPerm.customerList]" link type="primary" @click="goCustomer(row)">{{ row.customerName || row.customerId }}</el-button>
+        <span v-else>{{ row.customerName || '-' }}</span>
+      </template>
       <template #actions="{ row }">
+        <el-button v-hasPermi="[odmPerm.projectList]" link type="primary" @click="goProjects(row)">项目</el-button>
         <el-button v-hasPermi="['odm:brand:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
         <el-button v-hasPermi="['odm:brand:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
       </template>
@@ -44,15 +49,18 @@
 </template>
 <script setup lang="ts" name="OdmBrand">
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
-import type { BizGridColumn, GridQueryState } from '@/components/BizDataGrid/types';
+import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { idFilter, odmNav, odmPerm, queryText } from '@/views/odm/objectNav';
 import { optionOdmCustomer } from '@/api/odm/customer';
 import type { OdmCustomerVO } from '@/api/odm/customer/types';
 import { addOdmBrand, delOdmBrand, getOdmBrand, listOdmBrand, updateOdmBrand } from '@/api/odm/brand';
 import type { OdmBrandForm, OdmBrandQuery, OdmBrandVO } from '@/api/odm/brand/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const gridRef = ref<{ refresh: () => void }>();
+const route = useRoute();
+const router = useRouter();
+const gridRef = ref<{ refresh: () => void; upsertExternalFilter: (condition: GridFilterCondition) => void }>();
 const customerOptions = ref<OdmCustomerVO[]>([]);
 const ids = ref<Array<string | number>>([]);
 const multiple = ref(true);
@@ -78,7 +86,8 @@ const columns = computed<BizGridColumn[]>(() => [
     filterField: 'customerId',
     filterType: 'enum',
     multiple: false,
-    options: customerOptions.value.map(item => ({ label: item.customerName, value: item.customerId }))
+    options: customerOptions.value.map(item => ({ label: item.customerName, value: item.customerId })),
+    slot: 'customer'
   },
   { field: 'brandCode', title: '编码', minWidth: 110, sortable: true, filterable: true, filterType: 'text', operators: ['contains'] },
   { field: 'brandName', title: '名称', minWidth: 140, sortable: true, filterable: true, filterType: 'text', operators: ['contains'] },
@@ -101,6 +110,11 @@ const toBrandQuery = (state: GridQueryState): OdmBrandQuery => {
       query.brandCode = String(filter.value ?? '');
     } else if (filter.field === 'brandName' && filter.operator === 'contains') {
       query.brandName = String(filter.value ?? '');
+    } else if (filter.field === 'brandId' && filter.operator === 'eq') {
+      const value = singleValue(filter.value);
+      if (value != null && value !== '') {
+        query.brandId = value as string | number;
+      }
     } else if (filter.field === 'customerId' && filter.operator === 'eq') {
       const value = singleValue(filter.value);
       if (value != null && value !== '') {
@@ -126,7 +140,24 @@ const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; d
 const handleUpdate = async (row: OdmBrandVO) => { const res = await getOdmBrand(row.brandId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改品牌'; };
 const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.brandId) await updateOdmBrand(form.value); else await addOdmBrand(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; gridRef.value?.refresh(); }); };
 const handleDelete = async (row?: OdmBrandVO) => { const delIds = row?.brandId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmBrand(delIds); proxy?.$modal.msgSuccess('删除成功'); gridRef.value?.refresh(); };
-onMounted(async () => { customerOptions.value = (await optionOdmCustomer()).data || []; });
+const goCustomer = (row: OdmBrandVO) => { router.push({ path: odmNav.customerList, query: { customerId: row.customerId } }); };
+const goProjects = (row: OdmBrandVO) => { router.push({ path: odmNav.projectList, query: { brandId: row.brandId, customerId: row.customerId } }); };
+onMounted(async () => {
+  customerOptions.value = (await optionOdmCustomer()).data || [];
+  const customerId = queryText(route.query, 'customerId');
+  const brandId = queryText(route.query, 'brandId');
+  if (customerId) {
+    const customer = customerOptions.value.find(item => String(item.customerId) === customerId);
+    const filter = idFilter('customerId', '客户', customerId);
+    if (customer) {
+      filter.displayValue = customer.customerName;
+    }
+    gridRef.value?.upsertExternalFilter(filter);
+  }
+  if (brandId) {
+    gridRef.value?.upsertExternalFilter(idFilter('brandId', '品牌', brandId));
+  }
+});
 </script>
 
 <style scoped>

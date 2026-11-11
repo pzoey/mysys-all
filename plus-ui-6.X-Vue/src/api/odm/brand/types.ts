@@ -20,6 +20,7 @@ export interface OdmBrandVO extends BaseEntity {
   remark?: string;
 }
 export interface OdmBrandQuery extends PageQuery {
+  brandId?: string | number;
   brandCode?: string;
   brandName?: string;
   customerId?: string | number;

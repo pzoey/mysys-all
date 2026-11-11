@@ -16,7 +16,7 @@
       :data="dataList"
       :loading="loading"
       :total="total"
-      action-width="120"
+      action-width="220"
       @query="loadList"
       @selection-change="onSel"
     >
@@ -24,6 +24,8 @@
         <el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
       </template>
       <template #actions="{ row }">
+        <el-button v-hasPermi="[odmPerm.brandList]" link type="primary" @click="goBrands(row)">品牌</el-button>
+        <el-button v-hasPermi="[odmPerm.projectList]" link type="primary" @click="goProjects(row)">项目</el-button>
         <el-button v-hasPermi="['odm:customer:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
         <el-button v-hasPermi="['odm:customer:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
       </template>
@@ -49,15 +51,18 @@
 </template>
 <script setup lang="ts" name="OdmCustomer">
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
-import type { BizGridColumn, GridQueryState } from '@/components/BizDataGrid/types';
+import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { idFilter, odmNav, odmPerm, queryText } from '@/views/odm/objectNav';
 import { optionOdmCountry } from '@/api/odm/country';
 import type { OdmCountryVO } from '@/api/odm/country/types';
 import { addOdmCustomer, delOdmCustomer, getOdmCustomer, listOdmCustomer, updateOdmCustomer } from '@/api/odm/customer';
 import type { OdmCustomerForm, OdmCustomerQuery, OdmCustomerVO } from '@/api/odm/customer/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const gridRef = ref<{ refresh: () => void }>();
+const route = useRoute();
+const router = useRouter();
+const gridRef = ref<{ refresh: () => void; upsertExternalFilter: (condition: GridFilterCondition) => void }>();
 const countryOptions = ref<OdmCountryVO[]>([]);
 const ids = ref<Array<string | number>>([]);
 const multiple = ref(true);
@@ -98,7 +103,12 @@ const toCustomerQuery = (state: GridQueryState): OdmCustomerQuery => {
     query.isAsc = state.sort.order;
   }
   state.filters.forEach(filter => {
-    if (filter.field === 'customerCode' && filter.operator === 'contains') {
+    if (filter.field === 'customerId' && filter.operator === 'eq') {
+      const value = singleValue(filter.value);
+      if (value != null && value !== '') {
+        query.customerId = value as string | number;
+      }
+    } else if (filter.field === 'customerCode' && filter.operator === 'contains') {
       query.customerCode = String(filter.value ?? '');
     } else if (filter.field === 'customerName' && filter.operator === 'contains') {
       query.customerName = String(filter.value ?? '');
@@ -127,7 +137,24 @@ const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; d
 const handleUpdate = async (row: OdmCustomerVO) => { const res = await getOdmCustomer(row.customerId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改客户'; };
 const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.customerId) await updateOdmCustomer(form.value); else await addOdmCustomer(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; gridRef.value?.refresh(); }); };
 const handleDelete = async (row?: OdmCustomerVO) => { const delIds = row?.customerId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmCustomer(delIds); proxy?.$modal.msgSuccess('删除成功'); gridRef.value?.refresh(); };
-onMounted(async () => { countryOptions.value = (await optionOdmCountry()).data || []; });
+const goBrands = (row: OdmCustomerVO) => { router.push({ path: odmNav.brandList, query: { customerId: row.customerId } }); };
+const goProjects = (row: OdmCustomerVO) => { router.push({ path: odmNav.projectList, query: { customerId: row.customerId } }); };
+onMounted(async () => {
+  countryOptions.value = (await optionOdmCountry()).data || [];
+  const countryId = queryText(route.query, 'countryId');
+  const customerId = queryText(route.query, 'customerId');
+  if (countryId) {
+    const country = countryOptions.value.find(item => String(item.countryId) === countryId);
+    const filter = idFilter('countryId', '注册国', countryId);
+    if (country) {
+      filter.displayValue = country.countryName;
+    }
+    gridRef.value?.upsertExternalFilter(filter);
+  }
+  if (customerId) {
+    gridRef.value?.upsertExternalFilter(idFilter('customerId', '客户', customerId));
+  }
+});
 </script>
 
 <style scoped>

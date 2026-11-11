@@ -39,6 +39,8 @@ export interface OdmTaskVO extends BaseEntity {
 
 export interface OdmTaskQuery extends PageQuery {
   projectId?: string | number;
+  customerId?: string | number;
+  brandId?: string | number;
   taskCode?: string;
   taskName?: string;
   taskType?: string;
