@@ -439,7 +439,7 @@ P0：阻断完整链路或可能损失数据；P1：明显错误、越过既有�
 | 当前状态 | 待验收 |
 | 实现说明 | 2026-11-11：根据匿名 initialize 200 和 tools/list 200 的实际响应确认入口风险。新增独立 Servlet Filter，覆盖 MCP 入口全部 HTTP 方法，使用常量时间字节比较，未配置时拒绝访问。未实现员工级身份映射、OAuth 或部署。 |
 | 涉及文件 | `ruoyi-common/ruoyi-common-mcp/src/main/java/org/dromara/common/mcp/config/McpApiKeyFilterConfiguration.java`；`docs/基础优化/ODM演示版PRD.md`。 |
-| 对应 PR | 待补充；目标分支 6.X，独立 PR，不直接合并。 |
+| 对应 PR | [PR #13](https://github.com/pzoey/mysys-all/pull/13)；目标分支 6.X，独立 Draft PR，不直接合并。 |
 | 验证结果 | 本次仅静态核查实现与路径，未运行编译、单测、部署或携带密钥的 MCP 联调；待测试环境验证正确/错误/缺失密钥分支。 |
 | 验收记录 | 尚无用户明确确认测试通过，不得标记已验收。 |
 
