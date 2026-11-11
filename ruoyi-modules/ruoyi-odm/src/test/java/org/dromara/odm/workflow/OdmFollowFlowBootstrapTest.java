@@ -248,4 +248,3 @@ class OdmFollowFlowBootstrapTest {
         return node;
     }
 }
-

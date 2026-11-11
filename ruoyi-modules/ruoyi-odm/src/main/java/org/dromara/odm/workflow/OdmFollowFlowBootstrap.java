@@ -202,4 +202,3 @@ public class OdmFollowFlowBootstrap {
             .setSkipType(SkipType.PASS.getKey());
     }
 }
-
