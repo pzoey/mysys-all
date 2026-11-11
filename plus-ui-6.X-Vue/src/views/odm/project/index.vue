@@ -64,6 +64,12 @@
           <el-col :span="12" v-if="form.projectId && form.salesToCountry">
             <el-form-item label="历史销售国家"><el-input :model-value="form.salesToCountry as any" disabled /></el-form-item>
           </el-col>
+          <el-col v-for="role in projectRoles" :key="role.field" :span="8">
+            <el-form-item :label="role.label" :prop="role.field">
+              <el-button @click="pickRole(role.field)">选择人员</el-button>
+              <span class="ml-2">{{ pickedNames[String(form[role.field])] || (form as any)[role.name] || form[role.field] || '未选择' }}</span>
+            </el-form-item>
+          </el-col>
           <el-col :span="12"><el-form-item label="项目阶段" prop="projectStage"><el-select v-model="form.projectStage" style="width:100%"><el-option v-for="o in stageOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="管理状态" prop="manageStatus"><el-select v-model="form.manageStatus" style="width:100%"><el-option v-for="o in manageStatusOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="年度" prop="projectYear"><el-input v-model="form.projectYear" /></el-form-item></el-col>
@@ -81,9 +87,12 @@
         <el-button @click="dialog.visible=false">取消</el-button>
       </template>
     </el-dialog>
+    <UserSelect ref="userSelectRef" :multiple="false" :data="form[pickingRole]" @confirm-call-back="onRolePicked" />
   </div>
 </template>
 <script setup lang="ts" name="OdmProject">
+import UserSelect from '@/components/UserSelect/index.vue';
+import type { UserVO } from '@/api/system/user/types';
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
 import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
@@ -120,7 +129,32 @@ const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const initForm: OdmProjectForm = { projectCode: '', projectName: '', projectStage: '1', manageStatus: '1', currency: 'USD', status: '0' };
 const form = ref<OdmProjectForm & { salesToCountry?: string }>({ ...initForm });
-const rules = { projectCode: [{ required: true, message: '编号不能为空', trigger: 'blur' }], projectName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
+const projectRoles = [
+  { field: 'arUserId', name: 'arUserName', label: 'AR' },
+  { field: 'frUserId', name: 'frUserName', label: 'FR' },
+  { field: 'srUserId', name: 'srUserName', label: 'SR' }
+] as const;
+type ProjectRoleField = typeof projectRoles[number]['field'];
+const userSelectRef = ref<InstanceType<typeof UserSelect>>();
+const pickingRole = ref<ProjectRoleField>('arUserId');
+const pickedNames = reactive<Record<string, string>>({});
+const pickRole = async (field: ProjectRoleField) => {
+  pickingRole.value = field;
+  await nextTick();
+  userSelectRef.value?.open();
+};
+const onRolePicked = (users: UserVO[]) => {
+  const user = users[0];
+  if (!user) return;
+  form.value[pickingRole.value] = user.userId;
+  pickedNames[String(user.userId)] = user.nickName || user.userName;
+  formRef.value?.validateField(pickingRole.value);
+};
+const rules = {
+  arUserId: [{ required: true, message: '请选择项目AR', trigger: 'change' }],
+  frUserId: [{ required: true, message: '请选择项目FR', trigger: 'change' }],
+  srUserId: [{ required: true, message: '请选择项目SR', trigger: 'change' }],
+  projectCode: [{ required: true, message: '编号不能为空', trigger: 'blur' }], projectName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
 
 const columns = computed<BizGridColumn[]>(() => [
   { field: 'projectCode', title: '编号', minWidth: 140, sortable: true, filterable: true, filterType: 'text', operators: ['contains', 'eq'], slot: 'projectCode' },

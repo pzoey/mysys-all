@@ -1,6 +1,8 @@
 package org.dromara.odm.domain;
 
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -34,6 +36,8 @@ public class OdmTaskFollow extends BaseEntity {
     private String sampleType;
     private Long mainUserId;
     private Long initiatorUserId;
+    /** 当前流程节点所属人；通过或取消后清空。 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long ownerUserId;
     private Long acceptUserId;
     private String requestNote;

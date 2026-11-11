@@ -27,6 +27,8 @@ import org.dromara.odm.mapper.OdmTaskMapper;
 import org.dromara.odm.service.IOdmProjectService;
 import org.dromara.odm.util.OdmOverdueUtils;
 import org.springframework.stereotype.Service;
+import org.dromara.system.api.UserService;
+import org.dromara.system.api.domain.UserDTO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -44,6 +46,7 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
     private final OdmCountryMapper countryMapper;
     private final OdmTaskMapper taskMapper;
     private final OdmTaskFollowMapper followMapper;
+    private final UserService userService;
 
     private static final BigDecimal[] STAGE_PCT = {
         null,
@@ -144,6 +147,7 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
 
     @Override
     public Boolean insertByBo(OdmProjectBo bo) {
+        validateRoles(bo);
         fillSnapshots(bo, true);
         // 禁止新写 sales_to_country
         bo.setSalesToCountry(null);
@@ -179,6 +183,10 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
             // 无 ID 仅改名称且有下属任务：禁止改客户名（视为改客户）
             throw new ServiceException("项目已有下属线索任务，不允许修改客户");
         }
+        if (bo.getArUserId() == null) bo.setArUserId(db.getArUserId());
+        if (bo.getSrUserId() == null) bo.setSrUserId(db.getSrUserId());
+        if (bo.getFrUserId() == null) bo.setFrUserId(db.getFrUserId());
+        validateRoles(bo);
         fillSnapshots(bo, false);
         bo.setSalesToCountry(null);
         OdmProject update = MapstructUtils.convert(bo, OdmProject.class);
@@ -211,6 +219,20 @@ public class OdmProjectServiceImpl implements IOdmProjectService {
         } else {
             update.setPauseAt(db.getPauseAt());
             update.setPauseDaysAccum(accum);
+        }
+    }
+
+    private void validateRoles(OdmProjectBo bo) {
+        if (bo.getArUserId() == null || bo.getSrUserId() == null || bo.getFrUserId() == null) {
+            throw new ServiceException("请选择项目AR、SR、FR");
+        }
+        if (bo.getArUserId().equals(bo.getSrUserId()) || bo.getArUserId().equals(bo.getFrUserId())) {
+            throw new ServiceException("项目AR不能与SR或FR为同一人，发起人不能验收自己的执行结果");
+        }
+        List<Long> ids = java.util.stream.Stream.of(bo.getArUserId(), bo.getSrUserId(), bo.getFrUserId()).distinct().toList();
+        List<UserDTO> users = userService.selectListByIds(ids);
+        if (users == null || ids.stream().anyMatch(id -> users.stream().noneMatch(u -> id.equals(u.getUserId()) && "0".equals(u.getStatus())))) {
+            throw new ServiceException("项目AR、SR、FR必须为有效且启用的用户");
         }
     }
 
