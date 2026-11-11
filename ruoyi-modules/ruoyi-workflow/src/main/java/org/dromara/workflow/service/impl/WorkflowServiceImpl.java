@@ -136,6 +136,31 @@ public class WorkflowServiceImpl implements WorkflowService {
         return flwTaskService.startWorkFlow(BeanUtil.toBean(startProcess, StartProcessBo.class));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void activateBusinessTask(String businessId) {
+        if (StringUtils.isBlank(businessId)) {
+            throw new ServiceException("业务ID不能为空");
+        }
+        FlowInstance instance = flwInstanceService.selectInstByBusinessId(businessId);
+        if (instance == null) {
+            throw new ServiceException("流程实例不存在，无法生成业务待办");
+        }
+        String status = instance.getFlowStatus();
+        if (!BusinessStatusEnum.DRAFT.getStatus().equals(status)
+            && !BusinessStatusEnum.BACK.getStatus().equals(status)
+            && !BusinessStatusEnum.WAITING.getStatus().equals(status)) {
+            throw new ServiceException("当前流程状态不允许生成业务待办");
+        }
+        List<FlowTask> tasks = flwTaskService.selectByInstIds(List.of(instance.getId()));
+        if (tasks == null || tasks.isEmpty()) {
+            throw new ServiceException("流程实例没有当前任务，无法生成业务待办");
+        }
+        if (!BusinessStatusEnum.WAITING.getStatus().equals(status)) {
+            flwInstanceService.updateStatus(instance.getId(), BusinessStatusEnum.WAITING.getStatus());
+        }
+    }
+
     /**
      * 办理任务
      * 系统后台发起审批 无用户信息 需要忽略权限
@@ -368,3 +393,4 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
 
 }
+

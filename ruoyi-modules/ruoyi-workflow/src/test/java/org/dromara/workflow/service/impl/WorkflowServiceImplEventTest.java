@@ -9,24 +9,74 @@ import org.dromara.warm.flow.core.workflow.context.WorkflowContext;
 import org.dromara.workflow.api.domain.StartMessageEventDTO;
 import org.dromara.workflow.api.domain.StartTimerEventDTO;
 import org.dromara.workflow.api.domain.TriggerMessageEventDTO;
+import org.dromara.common.core.enums.BusinessStatusEnum;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.warm.flow.orm.entity.FlowInstance;
+import org.dromara.warm.flow.orm.entity.FlowTask;
+import org.dromara.workflow.service.IFlwInstanceService;
+import org.dromara.workflow.service.IFlwTaskService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import java.util.Map;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 class WorkflowServiceImplEventTest {
 
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(null, null);
+
+    @Test
+    void businessTaskActivatesDraftAndReturnedTasksWithoutCompletingNode() {
+        IFlwInstanceService instances = mock(IFlwInstanceService.class);
+        IFlwTaskService tasks = mock(IFlwTaskService.class);
+        WorkflowServiceImpl businessService = new WorkflowServiceImpl(instances, tasks);
+        FlowInstance instance = new FlowInstance();
+        instance.setId(100L);
+        when(instances.selectInstByBusinessId("1")).thenReturn(instance);
+        when(tasks.selectByInstIds(List.of(100L))).thenReturn(List.of(new FlowTask()));
+        instance.setFlowStatus(BusinessStatusEnum.DRAFT.getStatus());
+        businessService.activateBusinessTask("1");
+        verify(instances).updateStatus(100L, BusinessStatusEnum.WAITING.getStatus());
+        instance.setFlowStatus(BusinessStatusEnum.BACK.getStatus());
+        businessService.activateBusinessTask("1");
+        verify(instances, org.mockito.Mockito.times(2)).updateStatus(100L, BusinessStatusEnum.WAITING.getStatus());
+        instance.setFlowStatus(BusinessStatusEnum.WAITING.getStatus());
+        businessService.activateBusinessTask("1");
+        verify(instances, org.mockito.Mockito.times(2)).updateStatus(100L, BusinessStatusEnum.WAITING.getStatus());
+        verify(tasks, never()).completeTask(any());
+    }
+
+    @Test
+    void businessTaskRejectsMissingTaskAndTerminalInstance() {
+        IFlwInstanceService instances = mock(IFlwInstanceService.class);
+        IFlwTaskService tasks = mock(IFlwTaskService.class);
+        WorkflowServiceImpl businessService = new WorkflowServiceImpl(instances, tasks);
+        assertThrows(ServiceException.class, () -> businessService.activateBusinessTask("1"));
+        FlowInstance instance = new FlowInstance();
+        instance.setId(100L);
+        instance.setFlowStatus(BusinessStatusEnum.DRAFT.getStatus());
+        when(instances.selectInstByBusinessId("1")).thenReturn(instance);
+        when(tasks.selectByInstIds(List.of(100L))).thenReturn(List.of());
+        assertThrows(ServiceException.class, () -> businessService.activateBusinessTask("1"));
+        for (BusinessStatusEnum status : List.of(BusinessStatusEnum.FINISH, BusinessStatusEnum.CANCEL,
+            BusinessStatusEnum.INVALID, BusinessStatusEnum.TERMINATION)) {
+            instance.setFlowStatus(status.getStatus());
+            assertThrows(ServiceException.class, () -> businessService.activateBusinessTask("1"));
+        }
+        verify(instances, never()).updateStatus(any(), any());
+    }
 
     @Test
     void messageStartPassesPayloadAndHandler() {
@@ -129,3 +179,4 @@ class WorkflowServiceImplEventTest {
         }
     }
 }
+

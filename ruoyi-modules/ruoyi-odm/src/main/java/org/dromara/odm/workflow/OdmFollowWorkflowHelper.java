@@ -36,6 +36,7 @@ public class OdmFollowWorkflowHelper {
 
     private final WorkflowService workflowService;
     private final OdmTaskFollowMapper followMapper;
+    private final OdmFollowFlowBootstrap flowBootstrap;
 
     public static boolean isMigrate(Map<String, Object> params) {
         if (params == null || params.isEmpty()) {
@@ -82,6 +83,10 @@ public class OdmFollowWorkflowHelper {
             }
             return;
         }
+        if (follow.getAcceptUserId() == null) {
+            throw new ServiceException("跟进验收人不能为空，无法启动流程");
+        }
+        flowBootstrap.requirePublishedFlow();
         StartProcessDTO dto = new StartProcessDTO();
         dto.setBusinessId(String.valueOf(follow.getFollowId()));
         dto.setFlowCode(FLOW_CODE);
@@ -91,18 +96,18 @@ public class OdmFollowWorkflowHelper {
         dto.getBizExt().setBusinessCode(follow.getFollowCode());
         dto.getBizExt().setBusinessTitle(follow.getFollowTitle());
         StartProcessReturnDTO result = workflowService.startWorkFlow(dto);
-        if (result == null || result.processInstanceId() == null) {
+        if (result == null || result.processInstanceId() == null || result.taskId() == null) {
             throw new ServiceException("跟进流程启动失败，请确认已发布流程定义 odm_task_follow");
         }
-        if (result.taskId() != null && follow.getMainUserId() != null) {
-            workflowService.updateAssignee(List.of(result.taskId()), String.valueOf(follow.getMainUserId()));
-        }
+        syncAssignee(result.taskId(), follow.getMainUserId());
+        // 通用启动保留草稿；ODM 创建即交付执行，激活首个任务而不自动提交验收。
+        workflowService.activateBusinessTask(dto.getBusinessId());
         follow.setWfInstanceId(result.processInstanceId());
         follow.setWfFlowCode(FLOW_CODE);
-        if (StringUtils.isBlank(follow.getWfStatus())) {
-            follow.setWfStatus(BusinessStatusEnum.WAITING.getStatus());
+        follow.setWfStatus(BusinessStatusEnum.WAITING.getStatus());
+        if (followMapper.updateById(follow) != 1) {
+            throw new ServiceException("跟进流程关联保存失败，请刷新后重试");
         }
-        followMapper.updateById(follow);
     }
 
     public void completeCurrentNode(OdmTaskFollow follow, String nodeCode, String message, Map<String, Object> variables) {
@@ -132,6 +137,16 @@ public class OdmFollowWorkflowHelper {
         if (!workflowService.backProcess(task.getTaskId(), NODE_EXECUTE, message, null)) {
             throw new ServiceException("流程驳回失败");
         }
+        // 引擎退回首节点会标记 BACK；ODM 要求退回后执行人仍从“我的待办”继续。
+        workflowService.activateBusinessTask(String.valueOf(follow.getFollowId()));
+        OdmTaskFollow latest = followMapper.selectById(follow.getFollowId());
+        if (latest == null) {
+            throw new ServiceException("跟进不存在");
+        }
+        latest.setWfStatus(BusinessStatusEnum.WAITING.getStatus());
+        if (followMapper.updateById(latest) != 1) {
+            throw new ServiceException("跟进退回后的流程状态保存失败");
+        }
     }
 
     public void cancelProcess(OdmTaskFollow follow, String message) {
@@ -139,8 +154,10 @@ public class OdmFollowWorkflowHelper {
         if (instanceId == null) {
             return;
         }
-        workflowService.cancelProcessApply(String.valueOf(follow.getFollowId()),
-            StringUtils.blankToDefault(message, "取消跟进"));
+        if (!workflowService.cancelProcessApply(String.valueOf(follow.getFollowId()),
+            StringUtils.blankToDefault(message, "取消跟进"))) {
+            throw new ServiceException("跟进流程取消失败，请刷新后重试");
+        }
     }
 
     public void syncAssignees(OdmTaskFollow follow) {
@@ -168,7 +185,9 @@ public class OdmFollowWorkflowHelper {
         if (taskId == null || userId == null) {
             return;
         }
-        workflowService.updateAssignee(List.of(taskId), String.valueOf(userId));
+        if (!workflowService.updateAssignee(List.of(taskId), String.valueOf(userId))) {
+            throw new ServiceException("跟进流程办理人分配失败，请刷新后重试");
+        }
     }
 
     public OdmFollowWorkflowMigrateVo migrateAll() {
@@ -299,3 +318,4 @@ public class OdmFollowWorkflowHelper {
         return false;
     }
 }
+

@@ -2,13 +2,16 @@ package org.dromara.odm.workflow;
 
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.odm.domain.vo.OdmFollowFlowBootstrapVo;
 import org.dromara.odm.ltc.OdmLtcObjectMap;
 import org.dromara.warm.flow.core.dto.DefJson;
+import org.dromara.warm.flow.core.dto.FlowCombine;
 import org.dromara.warm.flow.core.dto.NodeJson;
 import org.dromara.warm.flow.core.dto.SkipJson;
 import org.dromara.warm.flow.core.entity.Definition;
 import org.dromara.warm.flow.core.entity.Node;
+import org.dromara.warm.flow.core.entity.Skip;
 import org.dromara.warm.flow.core.enums.NodeType;
 import org.dromara.warm.flow.core.enums.PublishStatus;
 import org.dromara.warm.flow.core.enums.SkipType;
@@ -52,14 +55,30 @@ public class OdmFollowFlowBootstrap {
         if (imported == null || imported.getId() == null) {
             throw new ServiceException("跟进流程导入未返回定义主键，未执行发布");
         }
-        flwDefinitionService.publish(imported.getId());
+        if (!flwDefinitionService.publish(imported.getId())) {
+            throw new ServiceException("跟进流程发布失败，请管理员检查流程定义后重试初始化");
+        }
         Definition current = defService.getPublishByFlowCode(OdmLtcObjectMap.FOLLOW_FLOW_CODE);
         if (current == null || current.getId() == null
+            || !imported.getId().equals(current.getId())
             || !PublishStatus.PUBLISHED.getKey().equals(current.getIsPublish())
             || !matchesCurrentGraph(current)) {
             throw new ServiceException("跟进流程发布后未查到唯一的当前图版本，请检查 flow_definition");
         }
         return result(ACTION_PUBLISHED, current.getId(), upgrade ? "已升级并发布跟进流程" : "已导入并发布跟进流程");
+    }
+
+    /**
+     * 新实例启动前核验已发布定义；不在业务保存时自动导入或升级流程。
+     */
+    public void requirePublishedFlow() {
+        Definition published = defService.getPublishByFlowCode(OdmLtcObjectMap.FOLLOW_FLOW_CODE);
+        if (published == null) {
+            throw new ServiceException("跟进流程尚未就绪，本次保存未完成。请管理员检查启动日志并执行跟进流程初始化");
+        }
+        if (!matchesCurrentGraph(published)) {
+            throw new ServiceException(mismatchMessage());
+        }
     }
 
     static DefJson followGraph() {
@@ -85,34 +104,68 @@ public class OdmFollowFlowBootstrap {
 
     private boolean matchesCurrentGraph(Definition definition) {
         return definition.getId() != null
+            && PublishStatus.PUBLISHED.getKey().equals(definition.getIsPublish())
             && OdmLtcObjectMap.FOLLOW_GRAPH_EXT.equals(definition.getExt())
-            && hasFollowNodes(definition.getId());
+            && "Y".equals(definition.getFormCustom())
+            && OdmLtcObjectMap.FOLLOW_FORM_PATH.equals(definition.getFormPath())
+            && hasFollowNodes(definition.getId())
+            && hasFollowSkips(definition.getId());
     }
 
     private boolean hasFollowNodes(Long definitionId) {
         List<Node> nodes = nodeService.getByDefId(definitionId);
-        if (nodes == null || nodes.isEmpty()) {
+        if (nodes == null || nodes.size() != 4) {
             return false;
         }
         boolean execute = false;
         boolean accept = false;
+        boolean start = false;
+        boolean end = false;
         for (Node node : nodes) {
             if (node == null) {
                 continue;
             }
             if (OdmLtcObjectMap.FOLLOW_NODE_EXECUTE.equals(node.getNodeCode())) {
-                execute = true;
+                execute = matchesFollowNode(node, OdmLtcObjectMap.FOLLOW_EXECUTOR_PLACEHOLDER);
             } else if (OdmLtcObjectMap.FOLLOW_NODE_ACCEPT.equals(node.getNodeCode())) {
-                accept = true;
+                accept = matchesFollowNode(node, OdmLtcObjectMap.FOLLOW_ACCEPTOR_PLACEHOLDER);
+            } else if ("start".equals(node.getNodeCode())) {
+                start = NodeType.START.getKey().equals(node.getNodeType());
+            } else if ("end".equals(node.getNodeCode())) {
+                end = NodeType.END.getKey().equals(node.getNodeType());
             }
         }
-        return execute && accept;
+        return execute && accept && start && end;
+    }
+
+    private boolean hasFollowSkips(Long definitionId) {
+        FlowCombine graph = defService.getFlowCombineNoDef(definitionId);
+        if (graph == null || graph.getAllSkips() == null || graph.getAllSkips().size() != 3) {
+            return false;
+        }
+        return hasPass(graph.getAllSkips(), "start", OdmLtcObjectMap.FOLLOW_NODE_EXECUTE)
+            && hasPass(graph.getAllSkips(), OdmLtcObjectMap.FOLLOW_NODE_EXECUTE, OdmLtcObjectMap.FOLLOW_NODE_ACCEPT)
+            && hasPass(graph.getAllSkips(), OdmLtcObjectMap.FOLLOW_NODE_ACCEPT, "end");
+    }
+
+    private boolean hasPass(List<Skip> skips, String from, String to) {
+        return skips.stream().anyMatch(skip -> skip != null
+            && from.equals(skip.getNowNodeCode()) && to.equals(skip.getNextNodeCode())
+            && SkipType.PASS.getKey().equals(skip.getSkipType())
+            && StringUtils.isBlank(skip.getSkipCondition()));
+    }
+
+    private boolean matchesFollowNode(Node node, String permissionFlag) {
+        return NodeType.BETWEEN.getKey().equals(node.getNodeType())
+            && permissionFlag.equals(node.getPermissionFlag())
+            && "Y".equals(node.getFormCustom())
+            && OdmLtcObjectMap.FOLLOW_FORM_PATH.equals(node.getFormPath());
     }
 
     private static String mismatchMessage() {
         return "已发布的跟进流程 " + OdmLtcObjectMap.FOLLOW_FLOW_CODE
             + " 与图版本 " + OdmLtcObjectMap.FOLLOW_GRAPH_EXT
-            + " 不一致，或缺少节点 " + OdmLtcObjectMap.FOLLOW_NODE_EXECUTE
+            + " 不一致，或表单路径/办理人/连线配置不正确，或缺少节点 " + OdmLtcObjectMap.FOLLOW_NODE_EXECUTE
             + "/" + OdmLtcObjectMap.FOLLOW_NODE_ACCEPT
             + "。默认不覆盖。确认升级请调用 POST /odm/follow/bootstrapFlow?upgrade=true";
     }
@@ -149,3 +202,4 @@ public class OdmFollowFlowBootstrap {
             .setSkipType(SkipType.PASS.getKey());
     }
 }
+
