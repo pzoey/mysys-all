@@ -15,6 +15,7 @@
     "build:dev": "vite build --mode development",
     "build:prod": "vite build --mode production",
     "dev": "vite serve --mode development",
+    "test": "vitest run",
     "fmt": "oxfmt .",
     "lint": "oxlint src",
     "lint:fix": "oxlint --fix src",
