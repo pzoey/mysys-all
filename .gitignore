@@ -53,3 +53,5 @@ nbdist/
 
 application-local.yml
 application-ga.yml
+# Server-local admin dev profile. Do not re-add.
+ruoyi-admin/src/main/resources/application-dev.yml

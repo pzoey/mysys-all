@@ -90,7 +90,7 @@
 
 - 状态：已编码。环境未就绪，不可验收
 - 提交：`4b51ac24f`
-- 改动：从草稿 PR `#1` 拿入 `.devcontainer/` 和 CI，并加上 `cursor/**` 推送触发。没有合并 PR `#1`。`application-dev.yml` 的数据库和 Redis 改为环境变量，文件里不再写云上地址。`application-prod.yml` 没改。新增 `script/docker/docker-compose.odm-test.yml`、`script/deploy/odm-test.env.example`、`.github/workflows/test-deploy.yml`。说明见 `docs/基础优化/测试环境与发布通路-V1.2.md`。
+- 改动：从草稿 PR `#1` 拿入 `.devcontainer/` 和 CI，并加上 `cursor/**` 推送触发。没有合并 PR `#1`。`application-dev.yml` 的数据库和 Redis 曾改为环境变量。该文件随后已移出版本库，测试机保留本地副本，发布不要让 git 覆盖或删除它。`application-prod.yml` 没改。新增 `script/docker/docker-compose.odm-test.yml`、`script/deploy/odm-test.env.example`、`.github/workflows/test-deploy.yml`。说明见 `docs/基础优化/测试环境与发布通路-V1.2.md`。
 - 验证：没有启动 Docker，没有连接任何数据库，没有跑发布工作流。`test-deploy` 默认只构建；`TEST_DEPLOY_ENABLED` 不是 `true` 时不连接机器。
 - 阻塞：没有隔离测试库、ECS、SSH 密钥或 Codespaces secrets。本环境不能把小需求发布到一台真实测试机再回退。
 
