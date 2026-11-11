@@ -437,7 +437,7 @@ P0：阻断完整链路或可能损失数据；P1：明显错误、越过既有�
 | 业务规则 | 仅拦截 /mcp 及其子路径，不影响普通 Web API；从部署环境变量 MCP_API_KEY 读取密钥，客户端在 X-API-Key 请求头携带；未配置密钥时拒绝访问（503），缺失或错误密钥返回 401；当前仅认证调用应用，不推断钉钉员工身份，也不替代后续业务权限。 |
 | 验收标准 | 未配置密钥拒绝访问；无密钥或错误密钥无法初始化、列出或调用工具；正确密钥可正常完成 MCP initialize、tools/list；普通 Web API 不受影响；密钥不写入仓库。 |
 | 当前状态 | 待验收 |
-| 实现说明 | 2026-11-11：根据匿名 initialize 200 和 tools/list 200 的实际响应确认入口风险。新增独立 Servlet Filter，覆盖 MCP 入口全部 HTTP 方法，使用常量时间字节比较，未配置时拒绝访问。未实现员工级身份映射、OAuth 或部署。 |
+| 实现说明 | 2026-11-11：根据匿名 initialize 200 和 tools/list 200 的实际响应确认入口风险。新增独立 Servlet Filter，覆盖 MCP 入口全部 HTTP 方法，使用常量时间字节比较，未配置时拒绝访问。增加 MCP_DEBUG_REQUEST=true 时记录请求头及路径的诊断日志，认证凭证等敏感头脱敏；未实现员工级身份映射、OAuth 或部署。 |
 | 涉及文件 | `ruoyi-common/ruoyi-common-mcp/src/main/java/org/dromara/common/mcp/config/McpApiKeyFilterConfiguration.java`；`docs/基础优化/ODM演示版PRD.md`。 |
 | 对应 PR | [PR #13](https://github.com/pzoey/mysys-all/pull/13)；目标分支 6.X，独立 Draft PR，不直接合并。 |
 | 验证结果 | 本次仅静态核查实现与路径，未运行编译、单测、部署或携带密钥的 MCP 联调；待测试环境验证正确/错误/缺失密钥分支。 |
