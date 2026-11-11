@@ -160,11 +160,11 @@ P0：阻断完整链路或可能损失数据；P1：明显错误、越过既有�
 | 需求描述 | 新建跟进依赖已发布图及 wf 列；BootstrapRunner 异常不阻启动 |
 | 业务规则 | 核验已有 SQL 和定义，不新建流程引擎；无定义时给业务可理解错误，不能假成功 |
 | 验收标准 | 隔离库核对 wf 字段、已发布图和 formPath；连续初始化不重复发布；新建、提交、驳回、再提交、通过、取消分别走通；失败整单回滚 |
-| 当前状态 | 待处理 |
-| 实现说明 | 未实施本项修复；原盘点分类：D02 / P0 / 待验与必要修复。现状及缺口见第 3 节和本项需求描述，后续逐次追加实现与状态变更，不覆盖原始分析。 |
+| 当前状态 | 进行中 |
+| 实现说明 | 未实施本项修复；原盘点分类：D02 / P0 / 待验与必要修复。现状及缺口见第 3 节和本项需求描述，后续逐次追加实现与状态变更，不覆盖原始分析。<br>2026-11-11：基于远端 6.X `d5f0efdb0adcd90c33260f7585ccdad9baddcc41` 开始 D02 核查，独立分支 `fix/odm-d02-follow-assignees`。已读取根 AGENTS、开发规范、编码规范及后端参考，目录树仅发现根 AGENTS。已核查 Bootstrap/Runner/Helper、跟进 Service 与流程 SQL/发布说明：现有自动导入发布及图匹配跳过逻辑；Runner 捕获异常后继续启动；创建跟进在事务内写跟进/责任关系并启动流程。发布说明仍混有自动发布与设计器手动发布步骤。待用户明确初始化失败时是否维持继续启动，以及隔离测试环境、脚本执行状态和测试账号；明确前不实施依赖该答复的变更。 |
 | 涉及文件 | 实际变更文件：无（本次只完善管理机制）；候选参考：`ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/workflow/OdmFollowFlowBootstrap.java`；`ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/workflow/OdmFollowFlowBootstrapRunner.java`；`ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/workflow/OdmFollowWorkflowHelper.java`；`ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/workflow/OdmFollowWorkflowListener.java`。 |
 | 对应 PR | 尚无本项业务交付 PR；第 1.1 节的历史 PR 只作来源，不能据此判定完成。 |
-| 验证结果 | 本项仅有原盘点静态代码分析；未新增运行验证，原触发证据保留于需求描述；待按验收标准实际验证。 |
+| 验证结果 | 2026-11-11：本次已进行远端源码静态核查；未执行编译、单测、数据库初始化、接口联调或页面验收，尚未提供隔离环境及测试账号；未部署或执行迁移。原记录：本项仅有原盘点静态代码分析；未新增运行验证，原触发证据保留于需求描述；待按验收标准实际验证。 |
 | 验收记录 | 尚无用户明确确认测试通过；待验收时按第 4.1 节记录，失败与复验历史追加在此。 |
 
 #### D03 历史多行订单需求完整性保护
