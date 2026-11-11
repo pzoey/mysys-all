@@ -2,6 +2,8 @@
 
 ## 1. 适用范围和强制边界
 
+仓库级必守规则及自动读取入口统一维护在 [根目录 AGENTS.md](../../AGENTS.md)。本文维护 ODM 的详细参考路径、组件契约和复制步骤，作为 AGENTS.md 要求读取的配套规范；无需用户在每次任务中重复指定。本文的基线和“本次未执行”描述属于编制时记录，不限制用户后续明确授权的开发任务。
+
 本规范以 `pzoey/mysys-all` 的 `6.X`、`2c8e9bf26` 为依据，日期 2026-11-11。适用于后续 ODM 演示修复，配套《ODM演示版PRD.md》。本次只编制文档，不代表已授权执行下述业务代码或 SQL 变更。
 
 遵循根目录 `AGENTS.md` 及 `.codex/skills/ruoyi-plus-ai-coding/SKILL.md`，已对照该技能的 `references/backend.md`、`references/frontend.md`。优先级为用户范围约束 → 同模块最近似业务代码 → 仓库公共基础约定 → generator 模板 → 通用经验。技能中的通用建议不能覆盖本仓库 ODM 的实际返回结构、Grid 和业务规则。
