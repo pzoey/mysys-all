@@ -18,11 +18,20 @@
       <el-alert v-if="form.businessStage === '7' && form.manageStatus !== '4'" class="mb-3" type="warning" show-icon :closable="false" title="阶段已完结，请确认是否将管理状态标为已完成（统计上不算已完成任务）" />
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="12">
-          <el-col :span="8"><el-form-item label="所属项目"><el-input :model-value="`${form.projectCode || ''} / ${form.projectName || ''}`" disabled /></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="所属项目">
+            <el-button v-if="form.projectId" v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(form.projectId))">{{ form.projectCode }} / {{ form.projectName }}</el-button>
+            <el-input v-else model-value="-" disabled />
+          </el-form-item></el-col>
           <el-col :span="8"><el-form-item label="任务编号" prop="taskCode"><el-input v-model="form.taskCode" /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="任务名称" prop="taskName"><el-input v-model="form.taskName" /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="客户快照"><el-input :model-value="form.customerName || '-'" disabled /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="品牌快照"><el-input :model-value="form.brandName || '-'" disabled /></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="客户">
+            <el-button v-if="form.customerId" v-hasPermi="[odmPerm.customerList]" link type="primary" @click="router.push({ path: odmNav.customerList, query: { customerId: form.customerId } })">{{ form.customerName || form.customerId }}</el-button>
+            <span v-else>-</span>
+          </el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="品牌">
+            <el-button v-if="form.brandId" v-hasPermi="[odmPerm.brandList]" link type="primary" @click="router.push({ path: odmNav.brandList, query: { brandId: form.brandId, customerId: form.customerId } })">{{ form.brandName || form.brandId }}</el-button>
+            <span v-else>-</span>
+          </el-form-item></el-col>
           <el-col :span="8"><el-form-item label="任务类型" prop="taskType"><el-select v-model="form.taskType" style="width:100%"><el-option v-for="o in taskTypeOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="业务阶段" prop="businessStage"><el-select v-model="form.businessStage" style="width:100%" :disabled="form.manageStatus==='3'||form.manageStatus==='5'"><el-option v-for="o in stageOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="管理状态" prop="manageStatus"><el-select v-model="form.manageStatus" style="width:100%"><el-option v-for="o in manageStatusOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
@@ -67,11 +76,11 @@
         <el-tab-pane label="销售商品" name="sales">
           <div class="mb-2">
             <el-button v-hasPermi="['odm:salesProduct:add']" type="primary" plain icon="Plus" size="small" @click="goNewProduct">新增销售商品</el-button>
-            <el-button link type="primary" size="small" @click="router.push({ path: '/odm/sales-product', query: { taskId: taskId } })">打开列表</el-button>
+            <el-button v-hasPermi="[odmPerm.salesProductList]" link type="primary" size="small" @click="router.push({ path: odmNav.salesProductList, query: { taskId: taskId } })">打开列表</el-button>
           </div>
           <el-table border :data="productList" v-loading="tabLoading">
             <el-table-column label="编号" prop="productCode" min-width="140">
-              <template #default="{ row }"><el-button link type="primary" @click="router.push(`/odm/sales-product-detail/${row.productId}`)">{{ row.productCode }}</el-button></template>
+              <template #default="{ row }"><el-button v-hasPermi="[odmPerm.salesProductQuery]" link type="primary" @click="router.push(odmNav.salesProductDetail(row.productId))">{{ row.productCode }}</el-button></template>
             </el-table-column>
             <el-table-column label="名称" prop="productName" min-width="140" show-overflow-tooltip />
             <el-table-column label="版本" prop="versionNo" width="70" align="center" />
@@ -84,11 +93,11 @@
         <el-tab-pane label="订单需求" name="demand">
           <div class="mb-2">
             <el-button v-hasPermi="['odm:orderDemand:add']" type="primary" plain icon="Plus" size="small" @click="goNewDemand">新增订单需求</el-button>
-            <el-button link type="primary" size="small" @click="router.push({ path: '/odm/order-demand', query: { taskId: taskId } })">打开列表</el-button>
+            <el-button v-hasPermi="[odmPerm.orderDemandList]" link type="primary" size="small" @click="router.push({ path: odmNav.orderDemandList, query: { taskId: taskId } })">打开列表</el-button>
           </div>
           <el-table border :data="demandList" v-loading="tabLoading">
             <el-table-column label="编号" prop="demandCode" min-width="140">
-              <template #default="{ row }"><el-button link type="primary" @click="router.push(`/odm/order-demand-detail/${row.demandId}`)">{{ row.demandCode }}</el-button></template>
+              <template #default="{ row }"><el-button v-hasPermi="[odmPerm.orderDemandQuery]" link type="primary" @click="router.push(odmNav.orderDemandDetail(row.demandId))">{{ row.demandCode }}</el-button></template>
             </el-table-column>
             <el-table-column label="客户PO" prop="poNum" min-width="120" />
             <el-table-column label="下单日" prop="orderDate" width="110" />
@@ -126,7 +135,7 @@
             <el-descriptions-item label="项目ID">{{ form.projectId }}</el-descriptions-item>
             <el-descriptions-item label="项目编号">{{ form.projectCode }}</el-descriptions-item>
             <el-descriptions-item label="项目名称">{{ form.projectName }}</el-descriptions-item>
-            <el-descriptions-item label="跳转"><el-button link type="primary" @click="router.push(`/odm/project-detail/${form.projectId}`)">打开项目详情</el-button></el-descriptions-item>
+            <el-descriptions-item label="跳转"><el-button v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(form.projectId))">打开项目详情</el-button></el-descriptions-item>
           </el-descriptions>
         </el-tab-pane>
       </el-tabs>
@@ -151,6 +160,7 @@
   </div>
 </template>
 <script setup lang="ts" name="OdmTaskDetail">
+import { odmNav, odmPerm } from '@/views/odm/objectNav';
 import { customerConfirmOdmTask, getOdmTask, updateOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { useDict } from '@/utils/dict';
@@ -196,8 +206,8 @@ const loadTabs = async () => {
     demandList.value = (await listOdmOrderDemandByTask(taskId.value)).data || [];
   } finally { tabLoading.value = false; }
 };
-const goNewProduct = () => { router.push({ path: '/odm/sales-product-detail/0', query: { taskId: taskId.value } }); };
-const goNewDemand = () => { router.push({ path: '/odm/order-demand-detail/0', query: { taskId: taskId.value } }); };
+const goNewProduct = () => { router.push({ path: odmNav.salesProductDetail(0), query: { taskId: taskId.value } }); };
+const goNewDemand = () => { router.push({ path: odmNav.orderDemandDetail(0), query: { taskId: taskId.value } }); };
 const loadDetail = async () => {
   loading.value = true;
   try { form.value = (await getOdmTask(taskId.value)).data || ({} as OdmTaskVO); await loadTabs(); }
@@ -251,9 +261,9 @@ const submitAdvance = () => {
     } finally { advanceSaving.value = false; }
   });
 };
-const goBack = () => { router.push('/odm/task'); };
-const goFollow = (row: OdmFollowVO) => { router.push(`/odm/follow-detail/${row.followId}`); };
-const addFollow = () => { router.push({ path: '/odm/follow', query: { taskId: taskId.value, openAdd: '1' } }); };
+const goBack = () => { router.push(odmNav.taskList); };
+const goFollow = (row: OdmFollowVO) => { router.push(odmNav.followDetail(row.followId)); };
+const addFollow = () => { router.push({ path: odmNav.followList, query: { taskId: taskId.value, openAdd: '1' } }); };
 onMounted(loadDetail);
 const boundTaskPath = route.path;
 const boundTaskId = String(route.params.taskId ?? '');

@@ -49,6 +49,7 @@ export interface OdmProjectQuery extends PageQuery {
   customerName?: string;
   customerId?: string | number;
   brandId?: string | number;
+  salesCountryId?: string | number;
   projectStage?: string;
   manageStatus?: string;
   /** 管理状态多选，逗号分隔，仅允许 1-5 */

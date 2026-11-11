@@ -19,9 +19,13 @@
         <el-row :gutter="12">
           <el-col :span="8">
             <el-form-item label="所属任务" prop="taskId">
-              <el-select v-model="form.taskId" filterable style="width:100%" :disabled="!!form.productId" @change="onTaskChange">
-                <el-option v-for="t in taskOptions" :key="t.taskId" :label="`${t.taskCode || t.taskId} / ${t.taskName}`" :value="t.taskId" />
-              </el-select>
+              <div class="flex w-full gap-2">
+                <el-select v-model="form.taskId" filterable style="width:100%" :disabled="!!form.productId" @change="onTaskChange">
+                  <el-option v-for="t in taskOptions" :key="t.taskId" :label="`${t.taskCode || t.taskId} / ${t.taskName}`" :value="t.taskId" />
+                </el-select>
+                <el-button v-if="form.taskId" v-hasPermi="[odmPerm.taskQuery]" link type="primary" @click="router.push(odmNav.taskDetail(form.taskId))">打开任务</el-button>
+                <el-button v-if="currentTask?.projectId" v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(currentTask.projectId))">打开项目</el-button>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="8"><el-form-item label="商品编号"><el-input :model-value="form.productCode || '保存后由服务端生成'" disabled /></el-form-item></el-col>
@@ -108,6 +112,7 @@
   </div>
 </template>
 <script setup lang="ts" name="OdmSalesProductDetail">
+import { odmNav, odmPerm } from '@/views/odm/objectNav';
 import { optionOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { addOdmSalesProduct, copyOdmSalesProduct, getOdmSalesProduct, updateOdmSalesProduct } from '@/api/odm/salesProduct';
@@ -132,6 +137,7 @@ const rules = {
   moq: [{ required: true, message: '起订量不能为空', trigger: 'blur' }]
 };
 const productId = computed(() => route.params.productId as string);
+const currentTask = computed(() => taskOptions.value.find(item => String(item.taskId) === String(form.value.taskId)));
 const isCreate = computed(() => !productId.value || productId.value === '0' || productId.value === 'new');
 const readonly = computed(() => !!(form.value.productId && (form.value.referenced || form.value.isEffective === '0')));
 const previewLineAmount = (row: OdmSalesProductLineVO) => {
@@ -210,7 +216,7 @@ const save = () => {
       } else {
         await addOdmSalesProduct(payload);
         proxy?.$modal.msgSuccess('保存成功');
-        router.replace('/odm/sales-product');
+        router.replace(odmNav.salesProductList);
       }
     } finally { saving.value = false; }
   });
@@ -220,9 +226,9 @@ const handleCopy = async () => {
   await proxy?.$modal.confirm('确认复制为新的有效版本？当前有效版本将变为历史版本。');
   const res = await copyOdmSalesProduct(form.value.productId);
   proxy?.$modal.msgSuccess('已复制为新版本');
-  if (res.data?.productId) router.replace(`/odm/sales-product-detail/${res.data.productId}`);
+  if (res.data?.productId) router.replace(odmNav.salesProductDetail(res.data.productId));
 };
-const goBack = () => { router.push('/odm/sales-product'); };
+const goBack = () => { router.push(odmNav.salesProductList); };
 onMounted(loadDetail);
 const boundProductPath = route.path;
 const boundProductId = String(route.params.productId ?? '');

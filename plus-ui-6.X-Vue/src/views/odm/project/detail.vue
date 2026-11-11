@@ -96,12 +96,18 @@
         </el-tab-pane>
         <el-tab-pane label="客户/品牌快照" name="snapshot">
           <el-descriptions :column="2" border>
-            <el-descriptions-item label="客户ID">{{ form.customerId || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="客户名称快照">{{ form.customerName || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="品牌ID">{{ form.brandId || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="品牌名称快照">{{ form.brandName || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="销售目的地ID">{{ form.salesCountryId || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="销售目的地快照">{{ form.salesCountryName || form.salesToCountry || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="客户">
+              <el-button v-if="form.customerId" v-hasPermi="[odmPerm.customerList]" link type="primary" @click="router.push({ path: odmNav.customerList, query: { customerId: form.customerId } })">{{ form.customerName || form.customerId }}</el-button>
+              <span v-else>-</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="品牌">
+              <el-button v-if="form.brandId" v-hasPermi="[odmPerm.brandList]" link type="primary" @click="router.push({ path: odmNav.brandList, query: { brandId: form.brandId, customerId: form.customerId } })">{{ form.brandName || form.brandId }}</el-button>
+              <span v-else>-</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="销售目的地">
+              <el-button v-if="form.salesCountryId" v-hasPermi="[odmPerm.countryList]" link type="primary" @click="router.push({ path: odmNav.countryList, query: { countryId: form.salesCountryId } })">{{ form.salesCountryName || form.salesToCountry || form.salesCountryId }}</el-button>
+              <span v-else>{{ form.salesToCountry || '-' }}</span>
+            </el-descriptions-item>
           </el-descriptions>
         </el-tab-pane>
       </el-tabs>
@@ -121,6 +127,7 @@ import type { OdmProjectVO } from '@/api/odm/project/types';
 import { listOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { listOdmFollow } from '@/api/odm/follow';
+import { odmNav, odmPerm } from '@/views/odm/objectNav';
 import type { OdmFollowVO } from '@/api/odm/follow/types';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute(); const router = useRouter();
@@ -189,10 +196,10 @@ const save = () => {
     } finally { saving.value = false; }
   });
 };
-const goBack = () => { router.push('/odm/project'); };
-const goTask = (row: OdmTaskVO) => { router.push(`/odm/task-detail/${row.taskId}`); };
-const goFollow = (row: OdmFollowVO) => { router.push(`/odm/follow-detail/${row.followId}`); };
-const addTask = () => { router.push({ path: '/odm/task', query: { projectId: projectId.value, openAdd: '1' } }); };
+const goBack = () => { router.push(odmNav.projectList); };
+const goTask = (row: OdmTaskVO) => { router.push(odmNav.taskDetail(row.taskId)); };
+const goFollow = (row: OdmFollowVO) => { router.push(odmNav.followDetail(row.followId)); };
+const addTask = () => { router.push({ path: odmNav.taskList, query: { projectId: projectId.value, openAdd: '1' } }); };
 onMounted(async () => {
   customerOptions.value = (await optionOdmCustomer()).data || [];
   countryOptions.value = (await optionOdmCountry()).data || [];

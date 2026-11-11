@@ -78,6 +78,7 @@ public class OdmBrandServiceImpl implements IOdmBrandService {
 
     private LambdaQueryWrapper<OdmBrand> buildQueryWrapper(OdmBrandBo bo) {
         return Wrappers.<OdmBrand>lambdaQuery()
+            .eq(bo.getBrandId() != null, OdmBrand::getBrandId, bo.getBrandId())
             .eq(bo.getCustomerId() != null, OdmBrand::getCustomerId, bo.getCustomerId())
             .like(StringUtils.isNotBlank(bo.getBrandName()), OdmBrand::getBrandName, bo.getBrandName())
             .like(StringUtils.isNotBlank(bo.getBrandCode()), OdmBrand::getBrandCode, bo.getBrandCode())

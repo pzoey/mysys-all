@@ -51,6 +51,7 @@ public class OdmCountryServiceImpl implements IOdmCountryService {
 
     private LambdaQueryWrapper<OdmCountry> buildQueryWrapper(OdmCountryBo bo) {
         LambdaQueryWrapper<OdmCountry> lqw = Wrappers.lambdaQuery();
+        lqw.eq(bo.getCountryId() != null, OdmCountry::getCountryId, bo.getCountryId());
         applyText(lqw, bo.getCountryCodeMatch(), bo.getCountryCode(), OdmCountry::getCountryCode);
         applyText(lqw, bo.getCountryNameMatch(), bo.getCountryName(), OdmCountry::getCountryName);
         applyStatuses(lqw, bo);

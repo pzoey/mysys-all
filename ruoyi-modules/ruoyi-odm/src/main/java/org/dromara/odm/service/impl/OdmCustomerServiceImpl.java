@@ -45,6 +45,7 @@ public class OdmCustomerServiceImpl implements IOdmCustomerService {
 
     private LambdaQueryWrapper<OdmCustomer> buildQueryWrapper(OdmCustomerBo bo) {
         return Wrappers.<OdmCustomer>lambdaQuery()
+            .eq(bo.getCustomerId() != null, OdmCustomer::getCustomerId, bo.getCustomerId())
             .like(StringUtils.isNotBlank(bo.getCustomerCode()), OdmCustomer::getCustomerCode, bo.getCustomerCode())
             .like(StringUtils.isNotBlank(bo.getCustomerName()), OdmCustomer::getCustomerName, bo.getCustomerName())
             .eq(bo.getCountryId() != null, OdmCustomer::getCountryId, bo.getCountryId())

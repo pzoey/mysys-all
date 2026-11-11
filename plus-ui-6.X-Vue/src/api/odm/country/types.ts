@@ -9,6 +9,7 @@ export interface OdmCountryVO extends BaseEntity {
   remark?: string;
 }
 export interface OdmCountryQuery extends PageQuery {
+  countryId?: string | number;
   countryCode?: string;
   /** eq 等于，like 或空为包含 */
   countryCodeMatch?: 'eq' | 'like';

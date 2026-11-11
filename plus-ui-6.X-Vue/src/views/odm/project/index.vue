@@ -16,6 +16,7 @@
       :data="dataList"
       :loading="loading"
       :total="total"
+      action-width="220"
       @query="loadList"
       @selection-change="onSel"
     >
@@ -26,7 +27,8 @@
       <template #manageStatus="{ row }">{{ manageLabel(row.manageStatus) }}</template>
       <template #salesCountryName="{ row }">{{ row.salesCountryName || row.salesToCountry || '-' }}</template>
       <template #actions="{ row }">
-        <el-button v-hasPermi="['odm:project:query']" link type="primary" @click="goDetail(row)">详情</el-button>
+        <el-button v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="goDetail(row)">详情</el-button>
+        <el-button v-hasPermi="[odmPerm.taskList]" link type="primary" @click="goTasks(row)">任务</el-button>
         <el-button v-hasPermi="['odm:project:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
         <el-button v-hasPermi="['odm:project:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
       </template>
@@ -83,8 +85,9 @@
 </template>
 <script setup lang="ts" name="OdmProject">
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
-import type { BizGridColumn, GridQueryState } from '@/components/BizDataGrid/types';
+import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { idFilter, odmNav, odmPerm, queryText } from '@/views/odm/objectNav';
 import { optionOdmBrand } from '@/api/odm/brand';
 import type { OdmBrandVO } from '@/api/odm/brand/types';
 import { optionOdmCountry } from '@/api/odm/country';
@@ -95,6 +98,7 @@ import { addOdmProject, delOdmProject, getOdmProject, listOdmProject, updateOdmP
 import type { OdmProjectForm, OdmProjectQuery, OdmProjectVO } from '@/api/odm/project/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const route = useRoute();
 const router = useRouter();
 const stageOptions = [
   { v: '1', l: '需求沟通' }, { v: '2', l: '方案' }, { v: '3', l: '打样' }, { v: '4', l: '报价' },
@@ -108,7 +112,7 @@ const manageLabel = (v?: string) => manageStatusOptions.find((o) => o.v === v)?.
 const customerOptions = ref<OdmCustomerVO[]>([]);
 const brandOptions = ref<OdmBrandVO[]>([]);
 const countryOptions = ref<OdmCountryVO[]>([]);
-const gridRef = ref<{ refresh: () => void }>();
+const gridRef = ref<{ refresh: () => void; upsertExternalFilter: (condition: GridFilterCondition) => void }>();
 const ids = ref<Array<string | number>>([]);
 const multiple = ref(true);
 const hasTasks = ref(false);
@@ -167,8 +171,12 @@ const toProjectQuery = (state: GridQueryState): OdmProjectQuery => {
     } else if (filter.field === 'projectName') {
       query.projectName = String(filter.value ?? '');
       query.projectNameMatch = filter.operator === 'eq' ? 'eq' : 'like';
-    } else if (filter.field === 'customerId') {
+    } else if (filter.field === 'customerId' && filter.value != null && filter.value !== '') {
       query.customerId = filter.value as string | number;
+    } else if (filter.field === 'brandId' && filter.value != null && filter.value !== '') {
+      query.brandId = filter.value as string | number;
+    } else if (filter.field === 'salesCountryId' && filter.value != null && filter.value !== '') {
+      query.salesCountryId = filter.value as string | number;
     } else if (filter.field === 'manageStatus') {
       const values = Array.isArray(filter.value) ? filter.value : [filter.value];
       query.manageStatuses = values.map(item => String(item)).filter(Boolean).join(',');
@@ -228,10 +236,33 @@ const handleDelete = async (row?: OdmProjectVO) => {
   await proxy?.$modal.confirm('确认删除？'); await delOdmProject(delIds); proxy?.$modal.msgSuccess('删除成功');
   gridRef.value?.refresh();
 };
-const goDetail = (row: OdmProjectVO) => { router.push(`/odm/project-detail/${row.projectId}`); };
+const goDetail = (row: OdmProjectVO) => { router.push(odmNav.projectDetail(row.projectId)); };
+const goTasks = (row: OdmProjectVO) => { router.push({ path: odmNav.taskList, query: { projectId: row.projectId } }); };
 onMounted(async () => {
   customerOptions.value = (await optionOdmCustomer()).data || [];
   countryOptions.value = (await optionOdmCountry()).data || [];
+  const customerId = queryText(route.query, 'customerId');
+  const brandId = queryText(route.query, 'brandId');
+  const salesCountryId = queryText(route.query, 'salesCountryId');
+  if (customerId) {
+    const customer = customerOptions.value.find(item => String(item.customerId) === customerId);
+    const filter = idFilter('customerId', '客户', customerId);
+    if (customer) {
+      filter.displayValue = customer.customerName;
+    }
+    gridRef.value?.upsertExternalFilter(filter);
+  }
+  if (brandId) {
+    gridRef.value?.upsertExternalFilter(idFilter('brandId', '品牌', brandId));
+  }
+  if (salesCountryId) {
+    const country = countryOptions.value.find(item => String(item.countryId) === salesCountryId);
+    const filter = idFilter('salesCountryId', '销售目的地', salesCountryId);
+    if (country) {
+      filter.displayValue = country.countryName;
+    }
+    gridRef.value?.upsertExternalFilter(filter);
+  }
 });
 </script>
 

@@ -37,6 +37,7 @@
 import BizDataGrid from '@/components/BizDataGrid/index.vue';
 import type { BizGridColumn, GridFilterCondition, GridQueryState } from '@/components/BizDataGrid/types';
 import { useGridRequest } from '@/hooks/table/useGridQuery';
+import { odmNav } from '@/views/odm/objectNav';
 import { optionOdmTask } from '@/api/odm/task';
 import type { OdmTaskVO } from '@/api/odm/task/types';
 import { delOdmOrderDemand, listOdmOrderDemand } from '@/api/odm/orderDemand';
@@ -112,9 +113,9 @@ const handleAdd = () => {
   if (selectedTaskId.value != null) {
     query.taskId = selectedTaskId.value;
   }
-  router.push({ path: '/odm/order-demand-detail/0', query });
+  router.push({ path: odmNav.orderDemandDetail(0), query });
 };
-const goDetail = (row: OdmOrderDemandVO) => { router.push(`/odm/order-demand-detail/${row.demandId}`); };
+const goDetail = (row: OdmOrderDemandVO) => { router.push(odmNav.orderDemandDetail(row.demandId)); };
 const handleDelete = async (row?: OdmOrderDemandVO) => {
   const delIds = row?.demandId || ids.value;
   await proxy?.$modal.confirm('确认删除该订单需求？已被跟进引用的不能删除。');

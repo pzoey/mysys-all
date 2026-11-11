@@ -16,6 +16,7 @@ export interface OdmCustomerVO extends BaseEntity {
   remark?: string;
 }
 export interface OdmCustomerQuery extends PageQuery {
+  customerId?: string | number;
   customerCode?: string;
   customerName?: string;
   countryId?: string | number;

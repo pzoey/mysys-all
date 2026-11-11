@@ -22,9 +22,18 @@
       </div>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="12">
-          <el-col :span="8"><el-form-item label="所属任务"><el-input :model-value="`${form.taskCode || ''} / ${form.taskName || ''}`" disabled /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="所属项目"><el-input :model-value="`${form.projectCode || ''} / ${form.projectName || ''}`" disabled /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="客户快照"><el-input :model-value="form.customerName || '-'" disabled /></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="所属任务">
+            <el-button v-if="form.taskId" v-hasPermi="[odmPerm.taskQuery]" link type="primary" @click="router.push(odmNav.taskDetail(form.taskId))">{{ form.taskCode }} / {{ form.taskName }}</el-button>
+            <span v-else>-</span>
+          </el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="所属项目">
+            <el-button v-if="form.projectId" v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(form.projectId))">{{ form.projectCode }} / {{ form.projectName }}</el-button>
+            <span v-else>-</span>
+          </el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="客户">
+            <el-button v-if="form.customerId" v-hasPermi="[odmPerm.customerList]" link type="primary" @click="router.push({ path: odmNav.customerList, query: { customerId: form.customerId } })">{{ form.customerName || form.customerId }}</el-button>
+            <span v-else>{{ form.customerName || '-' }}</span>
+          </el-form-item></el-col>
           <el-col :span="8"><el-form-item label="跟进编号" prop="followCode"><el-input v-model="form.followCode" /></el-form-item></el-col>
           <el-col :span="16"><el-form-item label="跟进标题" prop="followTitle"><el-input v-model="form.followTitle" /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="跟进类型" prop="followType"><el-select v-model="form.followType" style="width:100%" disabled><el-option v-for="o in followTypeOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
@@ -53,9 +62,12 @@
             </template>
             <template v-else-if="form.followType==='2'">
               <el-form-item label="销售商品">
+                <div class="flex w-full gap-2">
                 <el-select v-model="(form as any).salesProductId" clearable filterable style="width:100%">
                   <el-option v-for="p in productOptions" :key="p.productId" :label="`${p.productCode || ''} / ${p.productName} / V${p.versionNo}${p.isEffective==='1'?'（有效）':''}`" :value="p.productId" :disabled="p.isEffective!=='1' && String(p.productId)!==String((form as any).salesProductId)" />
                 </el-select>
+                <el-button v-if="(form as any).salesProductId" v-hasPermi="[odmPerm.salesProductQuery]" link type="primary" @click="router.push(odmNav.salesProductDetail((form as any).salesProductId))">打开</el-button>
+                </div>
               </el-form-item>
               <el-form-item label="本次报价"><el-input v-model="(form as any).finalPrice" /></el-form-item>
               <el-form-item label="预估成本"><el-input v-model="(form as any).realCost" /></el-form-item>
@@ -67,9 +79,12 @@
             </template>
             <template v-else-if="form.followType==='4'">
               <el-form-item label="订单需求">
+                <div class="flex w-full gap-2">
                 <el-select v-model="(form as any).orderDemandId" clearable filterable style="width:100%">
                   <el-option v-for="d in demandOptions" :key="d.demandId" :label="`${d.demandCode || d.demandId} / ${d.poNum || '无PO'} / ${d.totalQty || ''}`" :value="d.demandId" />
                 </el-select>
+                <el-button v-if="(form as any).orderDemandId" v-hasPermi="[odmPerm.orderDemandQuery]" link type="primary" @click="router.push(odmNav.orderDemandDetail((form as any).orderDemandId))">打开</el-button>
+                </div>
               </el-form-item>
               <el-form-item label="PO号"><el-input :model-value="(form as any).orderDemandPoNum || form.orderPoNum || '-'" disabled /></el-form-item>
               <el-form-item label="订单数量"><el-input :model-value="String((form as any).orderDemandQty ?? form.orderQty ?? '-')" disabled /></el-form-item>
@@ -104,8 +119,8 @@
         <el-tab-pane label="归属任务" name="task">
           <el-descriptions :column="2" border>
             <el-descriptions-item label="任务ID">{{ form.taskId }}</el-descriptions-item>
-            <el-descriptions-item label="任务"><el-button link type="primary" @click="router.push(`/odm/task-detail/${form.taskId}`)">{{ form.taskCode }} / {{ form.taskName }}</el-button></el-descriptions-item>
-            <el-descriptions-item label="项目"><el-button link type="primary" @click="router.push(`/odm/project-detail/${form.projectId}`)">{{ form.projectCode }} / {{ form.projectName }}</el-button></el-descriptions-item>
+            <el-descriptions-item label="任务"><el-button v-hasPermi="[odmPerm.taskQuery]" link type="primary" @click="router.push(odmNav.taskDetail(form.taskId))">{{ form.taskCode }} / {{ form.taskName }}</el-button></el-descriptions-item>
+            <el-descriptions-item label="项目"><el-button v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(form.projectId))">{{ form.projectCode }} / {{ form.projectName }}</el-button></el-descriptions-item>
           </el-descriptions>
         </el-tab-pane>
         <el-tab-pane label="流程记录" name="flow">
@@ -133,6 +148,7 @@ import type { OdmOrderDemandVO } from '@/api/odm/orderDemand/types';
 import OdmPartyPanel from '@/views/odm/components/OdmPartyPanel.vue';
 import OdmFilePanel from '@/views/odm/components/OdmFilePanel.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
+import { odmNav, odmPerm } from '@/views/odm/objectNav';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute(); const router = useRouter();
 const followTypeOptions = [{ v: '1', l: '方案设计' }, { v: '2', l: '产品报价' }, { v: '3', l: '产品打样' }, { v: '4', l: '订单需求评审' }];
@@ -208,7 +224,7 @@ const doCancel = async () => {
 const openFlowRecord = () => {
   approvalRecordRef.value?.init({ businessId: form.value.followId, instanceId: form.value.wfInstanceId });
 };
-const goBack = () => { router.push('/odm/follow'); };
+const goBack = () => { router.push(odmNav.followList); };
 onMounted(loadDetail);
 const boundFollowPath = route.path;
 const boundFollowId = followId.value;
