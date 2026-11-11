@@ -1,6 +1,10 @@
 package org.dromara.common.mcp.config;
 
 import jakarta.servlet.Filter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.Collections;
+import java.util.Locale;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +22,8 @@ import java.security.MessageDigest;
  */
 @Configuration(proxyBeanMethods = false)
 public class McpApiKeyFilterConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(McpApiKeyFilterConfiguration.class);
 
     @Bean
     @ConditionalOnProperty(prefix = "spring.ai.mcp.server", name = "enabled", havingValue = "true")
@@ -37,6 +43,19 @@ public class McpApiKeyFilterConfiguration {
                 httpResponse.setHeader("WWW-Authenticate", "ApiKey");
                 httpResponse.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid MCP API key");
                 return;
+            }
+            if (Boolean.parseBoolean(System.getenv().getOrDefault("MCP_DEBUG_REQUEST", "false"))) {
+                Collections.list(httpRequest.getHeaderNames()).forEach(name -> {
+                    String lower = name.toLowerCase(Locale.ROOT);
+                    if (lower.equals("authorization") || lower.equals("x-api-key") ||
+                        lower.equals("cookie") || lower.equals("mcp-session-id") ||
+                        lower.contains("token") || lower.contains("secret") || lower.contains("key")) {
+                        log.info("MCP request header {}=[REDACTED]", name);
+                    } else {
+                        log.info("MCP request header {}={}", name, httpRequest.getHeader(name));
+                    }
+                });
+                log.info("MCP request method={}, uri={}", httpRequest.getMethod(), httpRequest.getRequestURI());
             }
             chain.doFilter(request, response);
         };
