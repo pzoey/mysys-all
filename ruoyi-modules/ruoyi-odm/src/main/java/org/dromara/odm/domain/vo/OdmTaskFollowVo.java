@@ -2,6 +2,8 @@ package org.dromara.odm.domain.vo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
+import org.dromara.common.translation.annotation.Translation;
+import org.dromara.common.translation.constant.TransConstant;
 import org.dromara.odm.domain.OdmTaskFollow;
 
 import java.io.Serial;
@@ -31,9 +33,17 @@ public class OdmTaskFollowVo implements Serializable {
     private String designType;
     private String sampleType;
     private Long mainUserId;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "mainUserId")
+    private String mainUserName;
     private Long initiatorUserId;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "initiatorUserId")
+    private String initiatorUserName;
     private Long ownerUserId;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "ownerUserId")
+    private String ownerUserName;
     private Long acceptUserId;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "acceptUserId")
+    private String acceptUserName;
     private String requestNote;
     private String responseNote;
     private String confirmNote;

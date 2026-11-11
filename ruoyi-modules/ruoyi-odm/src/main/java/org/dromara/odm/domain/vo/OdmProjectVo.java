@@ -2,6 +2,8 @@ package org.dromara.odm.domain.vo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
+import org.dromara.common.translation.annotation.Translation;
+import org.dromara.common.translation.constant.TransConstant;
 import org.dromara.odm.domain.OdmProject;
 
 import java.io.Serial;
@@ -27,9 +29,13 @@ public class OdmProjectVo implements Serializable {
     private Long srUserId;
     private Long frUserId;
     private Long ownerUserId;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "arUserId")
     private String arUserName;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "srUserId")
     private String srUserName;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "frUserId")
     private String frUserName;
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "ownerUserId")
     private String ownerUserName;
     private String projectStage;
     private String manageStatus;

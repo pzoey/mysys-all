@@ -37,6 +37,10 @@
           <el-col :span="8"><el-form-item label="跟进编号" prop="followCode"><el-input v-model="form.followCode" /></el-form-item></el-col>
           <el-col :span="16"><el-form-item label="跟进标题" prop="followTitle"><el-input v-model="form.followTitle" /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="跟进类型" prop="followType"><el-select v-model="form.followType" style="width:100%" disabled><el-option v-for="o in followTypeOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="发起人"><span>{{ form.initiatorUserName || form.initiatorUserId || '-' }}</span></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="执行人"><span>{{ form.mainUserName || form.mainUserId || '-' }}</span></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="验收人"><span>{{ form.acceptUserName || form.acceptUserId || '-' }}</span></el-form-item></el-col>
+          <el-col :span="8"><el-form-item label="当前主责"><span>{{ form.ownerUserId ? (form.ownerUserName || form.ownerUserId) : '无' }}</span></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="执行状态"><el-input :model-value="execLabel(form.execStatus)" disabled /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="期望完成" prop="planCompleteDate"><el-date-picker v-model="form.planCompleteDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="内部完成"><el-input :model-value="form.completeDate || '-'" disabled /></el-form-item></el-col>

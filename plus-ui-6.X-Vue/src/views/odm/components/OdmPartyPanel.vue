@@ -1,5 +1,6 @@
 <template>
   <div>
+    <el-alert v-if="bizType === 'follow'" type="info" :closable="false" class="mb-2" title="下表为干系关系，添加人员不会改派流程。当前主责以跟进详情显示的流程所属人为准。" />
     <div class="mb-2 flex items-center gap-2">
       <el-button v-hasPermi="['odm:party:edit']" type="primary" size="small" @click="openCollab">编辑协同人</el-button>
       <el-button v-hasPermi="['odm:party:add']" size="small" @click="openAdd">添加干系人</el-button>
