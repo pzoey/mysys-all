@@ -121,6 +121,12 @@ public class OdmTaskServiceImpl implements IOdmTaskService {
         if ("3".equals(project.getManageStatus()) || "5".equals(project.getManageStatus())) {
             throw new ServiceException("项目已暂停或已终止，不能新增线索任务");
         }
+        if (project.getArUserId() == null || !project.getArUserId().equals(LoginHelper.getUserId())) {
+            throw new ServiceException("请由项目AR发起线索任务，并先维护项目人员");
+        }
+        bo.setInitiatorUserId(LoginHelper.getUserId());
+        bo.setAcceptUserId(LoginHelper.getUserId());
+        bo.setOwnerUserId(null);
         // 继承项目客户/品牌快照
         bo.setCustomerId(project.getCustomerId());
         bo.setBrandId(project.getBrandId());
@@ -157,6 +163,9 @@ public class OdmTaskServiceImpl implements IOdmTaskService {
         if (StringUtils.isBlank(bo.getBrandName())) bo.setBrandName(db.getBrandName());
         bo.setProjectCode(project.getProjectCode());
         bo.setProjectName(project.getProjectName());
+        bo.setInitiatorUserId(db.getInitiatorUserId());
+        bo.setAcceptUserId(db.getAcceptUserId());
+        bo.setOwnerUserId(db.getOwnerUserId());
         OdmTask update = MapstructUtils.convert(bo, OdmTask.class);
         applyPauseSideEffect(db, update);
         return taskMapper.updateById(update) > 0;

@@ -54,13 +54,14 @@
     </BizDataGrid>
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="820px" append-to-body destroy-on-close>
       <el-alert v-if="isAdvance" type="warning" :closable="false" class="mb-3" title="特权提前：生产/完结禁开；翻单方案/打样须 adjust_config；原因必填。" />
+      <el-alert type="info" :closable="false" class="mb-3" title="由项目AR发起并验收；方案、打样、报价交SR执行，订单评审交FR执行。人员在创建时确定，项目后续换人不改变已有跟进。" />
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="12">
-          <el-col :span="12"><el-form-item label="所属任务" prop="taskId"><el-select v-model="form.taskId" filterable style="width:100%" @change="onTaskChange"><el-option v-for="t in taskOptions" :key="t.taskId" :label="`${t.taskCode || t.taskId} / ${t.taskName}`" :value="t.taskId" /></el-select></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="所属任务" prop="taskId"><el-select v-model="form.taskId" :disabled="!!form.followId" filterable style="width:100%" @change="onTaskChange"><el-option v-for="t in taskOptions" :key="t.taskId" :label="`${t.taskCode || t.taskId} / ${t.taskName}`" :value="t.taskId" /></el-select></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="跟进编号" prop="followCode"><el-input v-model="form.followCode" /></el-form-item></el-col>
           <el-col :span="24"><el-form-item label="跟进标题" prop="followTitle"><el-input v-model="form.followTitle" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="跟进类型" prop="followType"><el-select v-model="form.followType" style="width:100%"><el-option v-for="o in matrixTypes" :key="o.value" :label="o.label" :value="o.value" :disabled="o.disabled==='Y'" /></el-select><div v-if="!matrixTypes.length" class="text-xs text-gray-400 mt-1">当前阶段无可用类型</div></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="执行状态" prop="execStatus"><el-select v-model="form.execStatus" style="width:100%"><el-option v-for="o in execOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="跟进类型" prop="followType"><el-select v-model="form.followType" :disabled="!!form.followId" style="width:100%"><el-option v-for="o in matrixTypes" :key="o.value" :label="o.label" :value="o.value" :disabled="o.disabled==='Y'" /></el-select><div v-if="!matrixTypes.length" class="text-xs text-gray-400 mt-1">当前阶段无可用类型</div></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="执行状态" prop="execStatus"><el-select v-model="form.execStatus" style="width:100%" disabled><el-option v-for="o in execOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="期望完成" prop="planCompleteDate"><el-date-picker v-model="form.planCompleteDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
           <el-col :span="24" v-if="isAdvance"><el-form-item label="提前原因" prop="advanceReason"><el-input v-model="(form as any).advanceReason" type="textarea" :rows="2" /></el-form-item></el-col>
 

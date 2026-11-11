@@ -208,16 +208,28 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
         if (StringUtils.isBlank(add.getAdvanceFlag())) add.setAdvanceFlag("N");
         if (StringUtils.isBlank(add.getCustomerConfirm())) add.setCustomerConfirm("2");
         if (add.getPauseDaysAccum() == null) add.setPauseDaysAccum(0);
-        if (add.getInitiatorUserId() == null) add.setInitiatorUserId(LoginHelper.getUserId());
-        if (add.getOwnerUserId() == null) add.setOwnerUserId(task.getOwnerUserId());
-        if (add.getAcceptUserId() == null) add.setAcceptUserId(task.getAcceptUserId() != null ? task.getAcceptUserId() : LoginHelper.getUserId());
-        if (add.getMainUserId() == null) add.setMainUserId(task.getOwnerUserId());
+        if (project == null || project.getArUserId() == null || project.getSrUserId() == null || project.getFrUserId() == null) {
+            throw new ServiceException("请先维护项目AR、SR、FR");
+        }
+        if (!project.getArUserId().equals(LoginHelper.getUserId())) {
+            throw new ServiceException("请由项目AR发起跟进");
+        }
+        add.setInitiatorUserId(LoginHelper.getUserId());
+        add.setAcceptUserId(add.getInitiatorUserId());
+        add.setMainUserId("4".equals(followType) ? project.getFrUserId() : project.getSrUserId());
+        if (add.getMainUserId().equals(add.getAcceptUserId())) {
+            throw new ServiceException("跟进执行人与发起验收人不能为同一人");
+        }
+        add.setOwnerUserId(add.getMainUserId());
+        add.setExecStatus("1");
+        add.setWfInstanceId(null);
+        add.setWfFlowCode(null);
+        add.setWfStatus(null);
         applyFollowReferences(add, task, true, null);
         boolean flag = followMapper.insert(add) > 0;
         if (flag) {
             bo.setFollowId(add.getFollowId());
             upsertParty("follow", add.getFollowId(), "initiator", add.getInitiatorUserId());
-            upsertParty("follow", add.getFollowId(), "owner", add.getOwnerUserId());
             upsertParty("follow", add.getFollowId(), "executor", add.getMainUserId());
             upsertParty("follow", add.getFollowId(), "acceptor", add.getAcceptUserId());
             followWorkflowHelper.startForFollow(add, false);
@@ -237,22 +249,21 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
         if (StringUtils.isBlank(bo.getTaskName())) bo.setTaskName(task.getTaskName());
         if (StringUtils.isBlank(bo.getProjectCode())) bo.setProjectCode(task.getProjectCode());
         OdmTaskFollow db = requireFollow(bo.getFollowId());
-        Long oldMain = db.getMainUserId();
-        Long oldAccept = db.getAcceptUserId();
-        OdmTaskFollow update = MapstructUtils.convert(bo, OdmTaskFollow.class);
-        applyFollowReferences(update, task, false, db);
-        boolean ok = followMapper.updateById(update) > 0;
-        if (ok) {
-            OdmTaskFollow latest = followMapper.selectById(db.getFollowId());
-            if (latest != null) {
-                upsertParty("follow", latest.getFollowId(), "executor", latest.getMainUserId());
-                upsertParty("follow", latest.getFollowId(), "acceptor", latest.getAcceptUserId());
-                if (!Objects.equals(oldMain, latest.getMainUserId()) || !Objects.equals(oldAccept, latest.getAcceptUserId())) {
-                    followWorkflowHelper.syncAssignees(latest);
-                }
-            }
+        if (!Objects.equals(db.getTaskId(), bo.getTaskId()) || !Objects.equals(db.getFollowType(), bo.getFollowType())) {
+            throw new ServiceException("已有跟进不允许更换所属任务或跟进类型，请新建跟进");
         }
-        return ok;
+        OdmTaskFollow update = MapstructUtils.convert(bo, OdmTaskFollow.class);
+        // 人员是创建时的项目角色快照，主责由流程节点维护，普通编辑不能改派。
+        update.setInitiatorUserId(db.getInitiatorUserId());
+        update.setMainUserId(db.getMainUserId());
+        update.setAcceptUserId(db.getAcceptUserId());
+        update.setOwnerUserId(db.getOwnerUserId());
+        update.setExecStatus(db.getExecStatus());
+        update.setWfInstanceId(db.getWfInstanceId());
+        update.setWfFlowCode(db.getWfFlowCode());
+        update.setWfStatus(db.getWfStatus());
+        applyFollowReferences(update, task, false, db);
+        return followMapper.updateById(update) > 0;
     }
 
     @Override
@@ -340,10 +351,9 @@ public class OdmTaskFollowServiceImpl implements IOdmTaskFollowService {
         if (latest == null) {
             throw new ServiceException("跟进不存在");
         }
-        if (!"6".equals(latest.getExecStatus())) {
-            latest.setExecStatus("6");
-            followMapper.updateById(latest);
-        }
+        latest.setExecStatus("6");
+        latest.setOwnerUserId(null);
+        followMapper.updateById(latest);
         return true;
     }
 

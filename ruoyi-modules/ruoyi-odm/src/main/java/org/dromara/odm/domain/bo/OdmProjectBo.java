@@ -33,8 +33,11 @@ public class OdmProjectBo implements Serializable {
     private String customerName;
     private Long brandId;
     private String brandName;
+    @NotNull(message = "请选择项目AR", groups = AddGroup.class)
     private Long arUserId;
+    @NotNull(message = "请选择项目SR", groups = AddGroup.class)
     private Long srUserId;
+    @NotNull(message = "请选择项目FR", groups = AddGroup.class)
     private Long frUserId;
     private Long ownerUserId;
     private String projectStage;

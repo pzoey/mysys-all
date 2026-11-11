@@ -53,6 +53,7 @@ public class OdmFollowWorkflowListener {
             if (follow.getAcceptTime() == null) {
                 follow.setAcceptTime(LocalDateTime.now());
             }
+            follow.setOwnerUserId(null);
             follow.setWfStatus(BusinessStatusEnum.FINISH.getStatus());
         } else if (BusinessStatusEnum.CANCEL.getStatus().equals(status)
             || BusinessStatusEnum.TERMINATION.getStatus().equals(status)
@@ -60,6 +61,7 @@ public class OdmFollowWorkflowListener {
             if (!"5".equals(follow.getExecStatus())) {
                 follow.setExecStatus("6");
             }
+            follow.setOwnerUserId(null);
             follow.setWfStatus(BusinessStatusEnum.CANCEL.getStatus());
         } else if (BusinessStatusEnum.BACK.getStatus().equals(status)) {
             applyRejected(follow);
@@ -78,6 +80,7 @@ public class OdmFollowWorkflowListener {
         fillInstance(follow, processTaskEvent.getInstanceId(), processTaskEvent.getStatus());
         String nodeCode = processTaskEvent.getNodeCode();
         if (OdmFollowWorkflowHelper.NODE_EXECUTE.equals(nodeCode)) {
+            follow.setOwnerUserId(follow.getMainUserId());
             if (!migrate && ("3".equals(follow.getExecStatus()) || "4".equals(follow.getExecStatus()))) {
                 applyRejected(follow);
             }
@@ -86,6 +89,7 @@ public class OdmFollowWorkflowListener {
             return;
         }
         if (OdmFollowWorkflowHelper.NODE_ACCEPT.equals(nodeCode)) {
+            follow.setOwnerUserId(follow.getAcceptUserId());
             if (!migrate) {
                 follow.setExecStatus("3");
                 follow.setCompleteDate(LocalDate.now());
@@ -113,6 +117,7 @@ public class OdmFollowWorkflowListener {
     }
 
     private void applyRejected(OdmTaskFollow follow) {
+        follow.setOwnerUserId(follow.getMainUserId());
         follow.setExecStatus("2");
         follow.setAcceptResult("2");
         follow.setAcceptTime(null);

@@ -46,6 +46,12 @@
             </el-form-item>
           </el-col>
           <el-col :span="8" v-if="form.salesToCountry"><el-form-item label="历史销售国家"><el-input v-model="form.salesToCountry" disabled /></el-form-item></el-col>
+          <el-col v-for="role in projectRoles" :key="role.field" :span="8">
+            <el-form-item :label="role.label" :prop="role.field">
+              <el-button @click="pickRole(role.field)">选择人员</el-button>
+              <span class="ml-2">{{ pickedNames[String(form[role.field])] || (form as any)[role.name] || form[role.field] || '未选择' }}</span>
+            </el-form-item>
+          </el-col>
           <el-col :span="8"><el-form-item label="项目阶段" prop="projectStage"><el-select v-model="form.projectStage" style="width:100%"><el-option v-for="o in stageOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="管理状态" prop="manageStatus"><el-select v-model="form.manageStatus" style="width:100%"><el-option v-for="o in manageStatusOptions" :key="o.v" :label="o.l" :value="o.v" /></el-select></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="币种" prop="currency"><el-select v-model="form.currency" style="width:100%"><el-option label="USD" value="USD" /><el-option label="CNY" value="CNY" /><el-option label="EUR" value="EUR" /><el-option label="GBP" value="GBP" /><el-option label="AUD" value="AUD" /></el-select></el-form-item></el-col>
@@ -112,9 +118,12 @@
         </el-tab-pane>
       </el-tabs>
     </el-card>
+    <UserSelect ref="userSelectRef" :multiple="false" :data="form[pickingRole]" @confirm-call-back="onRolePicked" />
   </div>
 </template>
 <script setup lang="ts" name="OdmProjectDetail">
+import UserSelect from '@/components/UserSelect/index.vue';
+import type { UserVO } from '@/api/system/user/types';
 import { optionOdmBrand } from '@/api/odm/brand';
 import type { OdmBrandVO } from '@/api/odm/brand/types';
 import { optionOdmCountry } from '@/api/odm/country';
@@ -147,7 +156,32 @@ const formRef = ref<ElFormInstance>();
 const form = ref<OdmProjectVO>({} as OdmProjectVO);
 const customerOptions = ref<OdmCustomerVO[]>([]); const brandOptions = ref<OdmBrandVO[]>([]); const countryOptions = ref<OdmCountryVO[]>([]);
 const taskList = ref<OdmTaskVO[]>([]); const followList = ref<OdmFollowVO[]>([]);
-const rules = { projectCode: [{ required: true, message: '编号不能为空', trigger: 'blur' }], projectName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
+const projectRoles = [
+  { field: 'arUserId', name: 'arUserName', label: 'AR' },
+  { field: 'frUserId', name: 'frUserName', label: 'FR' },
+  { field: 'srUserId', name: 'srUserName', label: 'SR' }
+] as const;
+type ProjectRoleField = typeof projectRoles[number]['field'];
+const userSelectRef = ref<InstanceType<typeof UserSelect>>();
+const pickingRole = ref<ProjectRoleField>('arUserId');
+const pickedNames = reactive<Record<string, string>>({});
+const pickRole = async (field: ProjectRoleField) => {
+  pickingRole.value = field;
+  await nextTick();
+  userSelectRef.value?.open();
+};
+const onRolePicked = (users: UserVO[]) => {
+  const user = users[0];
+  if (!user) return;
+  form.value[pickingRole.value] = user.userId;
+  pickedNames[String(user.userId)] = user.nickName || user.userName;
+  formRef.value?.validateField(pickingRole.value);
+};
+const rules = {
+  arUserId: [{ required: true, message: '请选择项目AR', trigger: 'change' }],
+  frUserId: [{ required: true, message: '请选择项目FR', trigger: 'change' }],
+  srUserId: [{ required: true, message: '请选择项目SR', trigger: 'change' }],
+  projectCode: [{ required: true, message: '编号不能为空', trigger: 'blur' }], projectName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
 const projectId = computed(() => route.params.projectId as string);
 const loadBrands = async (customerId?: string | number) => {
   if (!customerId) { brandOptions.value = []; return; }

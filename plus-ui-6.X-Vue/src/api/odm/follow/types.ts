@@ -16,6 +16,9 @@ export interface OdmFollowVO extends BaseEntity {
   sampleType?: string;
   mainUserId?: string | number;
   mainUserName?: string;
+  initiatorUserName?: string;
+  ownerUserName?: string;
+  acceptUserName?: string;
   initiatorUserId?: string | number;
   ownerUserId?: string | number;
   acceptUserId?: string | number;
