@@ -1,0 +1,88 @@
+name: Test deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build test artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Package backend
+        run: mvn -B -ntp -pl ruoyi-admin -am package -DskipTests
+      - name: Upload backend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysys-admin-jar
+          path: ruoyi-admin/target/ruoyi-admin.jar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - name: Build frontend
+        working-directory: plus-ui-6.X-Vue
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Upload frontend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysys-frontend-dist
+          path: plus-ui-6.X-Vue/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-gate:
+    name: Hold remote publish
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to contact any host
+        run: |
+          echo "TEST_DEPLOY_ENABLED=${TEST_DEPLOY_ENABLED:-unset}"
+          if [ "${TEST_DEPLOY_ENABLED}" != "true" ]; then
+            echo "测试发布未启用。本次只保留构建产物，不连接测试机，也不连接正式库。"
+            echo "启用前需要：独立测试库、TEST_ECS_HOST、TEST_ECS_USER、TEST_ECS_SSH_KEY，以及服务器上的 /etc/mysys-test.env。"
+            echo "回退方式：重新发布上一个成功的构建产物，不要把正式库 is_publish 改回 1。"
+            exit 0
+          fi
+          missing=0
+          for name in TEST_ECS_HOST TEST_ECS_USER TEST_ECS_SSH_KEY TEST_ECS_DEPLOY_DIR; do
+            if [ -z "${!name}" ]; then
+              echo "缺少 $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" = "1" ]; then
+            echo "已打开发布开关，但测试机信息不完整。已停止，没有发起连接。"
+            exit 1
+          fi
+          echo "测试机信息已齐，但本工作流仍不内置 SSH 发布步骤。先在隔离机器上手工部署产物并验证回退。"
+          exit 1
+        env:
+          TEST_DEPLOY_ENABLED: ${{ vars.TEST_DEPLOY_ENABLED }}
+          TEST_ECS_HOST: ${{ secrets.TEST_ECS_HOST }}
+          TEST_ECS_USER: ${{ secrets.TEST_ECS_USER }}
+          TEST_ECS_SSH_KEY: ${{ secrets.TEST_ECS_SSH_KEY }}
+          TEST_ECS_DEPLOY_DIR: ${{ secrets.TEST_ECS_DEPLOY_DIR }}
