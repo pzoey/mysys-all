@@ -1,39 +1,33 @@
 <template>
   <div class="p-2">
-    <el-card shadow="hover" class="mb-[10px]">
-      <el-form :model="queryParams" :inline="true">
-        <el-form-item label="代码"><el-input v-model="queryParams.customerCode" clearable @keyup.enter="handleQuery" /></el-form-item>
-        <el-form-item label="名称"><el-input v-model="queryParams.customerName" clearable @keyup.enter="handleQuery" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-          <el-button icon="Refresh" @click="() => { queryParams = { pageNum: 1, pageSize: 10 }; getList(); }">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-    <el-card shadow="hover">
-      <template #header>
+    <div class="odm-grid-page__head">
+      <h2 class="odm-grid-page__title">客户</h2>
+      <div>
         <el-button v-hasPermi="['odm:customer:add']" type="primary" plain icon="Plus" @click="handleAdd">新增</el-button>
         <el-button v-hasPermi="['odm:customer:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">删除</el-button>
+      </div>
+    </div>
+    <BizDataGrid
+      ref="gridRef"
+      column-storage-key="odm-customer"
+      row-key="customerId"
+      :show-keyword="false"
+      :columns="columns"
+      :data="dataList"
+      :loading="loading"
+      :total="total"
+      action-width="120"
+      @query="loadList"
+      @selection-change="onSel"
+    >
+      <template #status="{ row }">
+        <el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
       </template>
-      <el-table v-loading="loading" border :data="dataList" @selection-change="onSel">
-        <el-table-column type="selection" width="50" align="center" />
-        <el-table-column label="代码" prop="customerCode" min-width="110" />
-        <el-table-column label="名称" prop="customerName" min-width="160" show-overflow-tooltip />
-        <el-table-column label="注册国" prop="countryName" min-width="100" />
-        <el-table-column label="电话" prop="phone" min-width="110" />
-        <el-table-column label="币种" prop="currency" width="80" />
-        <el-table-column label="状态" width="90" align="center">
-          <template #default="{ row }"><el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button v-hasPermi="['odm:customer:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
-            <el-button v-hasPermi="['odm:customer:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
-      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-    </el-card>
+      <template #actions="{ row }">
+        <el-button v-hasPermi="['odm:customer:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
+        <el-button v-hasPermi="['odm:customer:remove']" link type="primary" icon="Delete" @click="handleDelete(row)" />
+      </template>
+    </BizDataGrid>
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="720px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="12">
@@ -54,24 +48,89 @@
   </div>
 </template>
 <script setup lang="ts" name="OdmCustomer">
+import BizDataGrid from '@/components/BizDataGrid/index.vue';
+import type { BizGridColumn, GridQueryState } from '@/components/BizDataGrid/types';
+import { useGridRequest } from '@/hooks/table/useGridQuery';
 import { optionOdmCountry } from '@/api/odm/country';
 import type { OdmCountryVO } from '@/api/odm/country/types';
 import { addOdmCustomer, delOdmCustomer, getOdmCustomer, listOdmCustomer, updateOdmCustomer } from '@/api/odm/customer';
 import type { OdmCustomerForm, OdmCustomerQuery, OdmCustomerVO } from '@/api/odm/customer/types';
+
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const loading = ref(true); const total = ref(0); const dataList = ref<OdmCustomerVO[]>([]); const countryOptions = ref<OdmCountryVO[]>([]);
-const ids = ref<Array<string | number>>([]); const multiple = ref(true); const formRef = ref<ElFormInstance>();
+const gridRef = ref<{ refresh: () => void }>();
+const countryOptions = ref<OdmCountryVO[]>([]);
+const ids = ref<Array<string | number>>([]);
+const multiple = ref(true);
+const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const initForm: OdmCustomerForm = { customerCode: '', customerName: '', status: '0' };
 const form = ref<OdmCustomerForm>({ ...initForm });
-let queryParams = reactive<OdmCustomerQuery>({ pageNum: 1, pageSize: 10 });
 const rules = { customerCode: [{ required: true, message: '代码不能为空', trigger: 'blur' }], customerName: [{ required: true, message: '名称不能为空', trigger: 'blur' }] };
-const getList = async () => { loading.value = true; const res = await listOdmCustomer(queryParams); dataList.value = res.data.rows; total.value = res.data.total; loading.value = false; };
-const handleQuery = () => { queryParams.pageNum = 1; getList(); };
-const onSel = (sel: OdmCustomerVO[]) => { ids.value = sel.map((i) => i.customerId); multiple.value = !sel.length; };
+const statusOptions = [
+  { label: '正常', value: '0' },
+  { label: '停用', value: '1' }
+];
+const sortFields = ['customerCode', 'customerName', 'countryName', 'phone', 'currency', 'status'];
+const columns = computed<BizGridColumn[]>(() => [
+  { field: 'customerCode', title: '代码', minWidth: 110, sortable: true, filterable: true, filterType: 'text', operators: ['contains'] },
+  { field: 'customerName', title: '名称', minWidth: 160, sortable: true, filterable: true, filterType: 'text', operators: ['contains'] },
+  {
+    field: 'countryName',
+    title: '注册国',
+    minWidth: 120,
+    sortable: true,
+    filterable: true,
+    filterField: 'countryId',
+    filterType: 'enum',
+    multiple: false,
+    options: countryOptions.value.map(item => ({ label: item.countryName, value: item.countryId }))
+  },
+  { field: 'phone', title: '电话', minWidth: 110, sortable: true },
+  { field: 'currency', title: '币种', width: 90, align: 'center', sortable: true },
+  { field: 'status', title: '状态', width: 110, align: 'center', sortable: true, filterable: true, filterType: 'enum', multiple: false, options: statusOptions, slot: 'status' }
+]);
+
+const singleValue = (value: unknown) => (Array.isArray(value) ? undefined : value);
+const toCustomerQuery = (state: GridQueryState): OdmCustomerQuery => {
+  const query: OdmCustomerQuery = { pageNum: state.pageNum, pageSize: state.pageSize };
+  if (state.sort && sortFields.includes(state.sort.field)) {
+    query.orderByColumn = state.sort.field;
+    query.isAsc = state.sort.order;
+  }
+  state.filters.forEach(filter => {
+    if (filter.field === 'customerCode' && filter.operator === 'contains') {
+      query.customerCode = String(filter.value ?? '');
+    } else if (filter.field === 'customerName' && filter.operator === 'contains') {
+      query.customerName = String(filter.value ?? '');
+    } else if (filter.field === 'countryId' && filter.operator === 'eq') {
+      const value = singleValue(filter.value);
+      if (value != null && value !== '') {
+        query.countryId = value as string | number;
+      }
+    } else if (filter.field === 'status' && filter.operator === 'eq') {
+      const value = singleValue(filter.value);
+      if (value != null && value !== '') {
+        query.status = String(value);
+      }
+    }
+  });
+  return query;
+};
+
+const { rows: dataList, total, loading, load } = useGridRequest<OdmCustomerVO>(async state => {
+  const res = await listOdmCustomer(toCustomerQuery(state));
+  return { rows: res.data?.rows || [], total: res.data?.total || 0 };
+});
+const loadList = (state: GridQueryState) => load(state);
+const onSel = (sel: OdmCustomerVO[]) => { ids.value = sel.map(item => item.customerId); multiple.value = !sel.length; };
 const handleAdd = () => { form.value = { ...initForm }; dialog.visible = true; dialog.title = '新增客户'; };
 const handleUpdate = async (row: OdmCustomerVO) => { const res = await getOdmCustomer(row.customerId); form.value = { ...initForm, ...res.data }; dialog.visible = true; dialog.title = '修改客户'; };
-const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.customerId) await updateOdmCustomer(form.value); else await addOdmCustomer(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; await getList(); }); };
-const handleDelete = async (row?: OdmCustomerVO) => { const delIds = row?.customerId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmCustomer(delIds); proxy?.$modal.msgSuccess('删除成功'); await getList(); };
-onMounted(async () => { countryOptions.value = (await optionOdmCountry()).data || []; await getList(); });
+const submitForm = () => { formRef.value?.validate(async (ok: boolean) => { if (!ok) return; if (form.value.customerId) await updateOdmCustomer(form.value); else await addOdmCustomer(form.value); proxy?.$modal.msgSuccess('操作成功'); dialog.visible = false; gridRef.value?.refresh(); }); };
+const handleDelete = async (row?: OdmCustomerVO) => { const delIds = row?.customerId || ids.value; await proxy?.$modal.confirm('确认删除？'); await delOdmCustomer(delIds); proxy?.$modal.msgSuccess('删除成功'); gridRef.value?.refresh(); };
+onMounted(async () => { countryOptions.value = (await optionOdmCountry()).data || []; });
 </script>
+
+<style scoped>
+.odm-grid-page__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.odm-grid-page__title { margin: 0; font-size: 18px; font-weight: 600; }
+</style>

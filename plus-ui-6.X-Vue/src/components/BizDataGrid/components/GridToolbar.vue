@@ -1,6 +1,7 @@
 <template>
   <div class="grid-toolbar">
     <el-input
+      v-if="showKeyword"
       :model-value="keyword"
       class="grid-toolbar__search"
       clearable
@@ -58,13 +59,17 @@ import { Refresh, Search, Setting } from '@element-plus/icons-vue';
 import type { BizGridColumn, GridFilterCondition } from '../types';
 import GridFilterChip from './GridFilterChip.vue';
 
-defineProps<{
-  keyword: string;
-  placeholder: string;
-  filters: GridFilterCondition[];
-  columns: BizGridColumn[];
-  hiddenFields: string[];
-}>();
+withDefaults(
+  defineProps<{
+    keyword: string;
+    placeholder: string;
+    showKeyword?: boolean;
+    filters: GridFilterCondition[];
+    columns: BizGridColumn[];
+    hiddenFields: string[];
+  }>(),
+  { showKeyword: true }
+);
 
 const emit = defineEmits<{
   'update:keyword': [value: string];
@@ -86,7 +91,7 @@ const emit = defineEmits<{
 }
 
 .grid-toolbar__search {
-  width: 260px;
+  width: var(--biz-grid-search-width, 260px);
   flex: 0 0 auto;
 }
 

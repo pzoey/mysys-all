@@ -239,9 +239,44 @@ const filterAffixTags = (routeList: RouteRecordRaw[], basePath = '') => {
   return tags;
 };
 
+const normalizePersistedTag = (view: {
+  path: string;
+  fullPath?: string;
+  name?: string | symbol | null;
+  title?: string;
+  query?: RouteLocationNormalized['query'];
+  meta?: RouteLocationNormalized['meta'];
+}) => {
+  const location = view.fullPath || view.path;
+  if (!location) {
+    return null;
+  }
+  const resolved = router.resolve(location);
+  const notFound = !resolved.matched.length || resolved.matched.some(record => String(record.path).includes('pathMatch'));
+  if (notFound || resolved.path.startsWith('/redirect')) {
+    return null;
+  }
+  const title = (typeof resolved.meta?.title === 'string' && resolved.meta.title) || view.title || 'no-name';
+  return {
+    path: resolved.path,
+    fullPath: resolved.fullPath,
+    name: resolved.name || view.name,
+    title,
+    query: resolved.query,
+    meta: {
+      title,
+      icon: resolved.meta?.icon,
+      affix: resolved.meta?.affix === true,
+      noCache: resolved.meta?.noCache === true,
+      link: typeof resolved.meta?.link === 'string' ? resolved.meta.link : undefined,
+      activeMenu: typeof resolved.meta?.activeMenu === 'string' ? resolved.meta.activeMenu : undefined
+    }
+  };
+};
+
 const initTags = () => {
   if (settingsStore.tagsViewPersist) {
-    tagsViewStore.loadPersistedViews();
+    tagsViewStore.loadPersistedViews(normalizePersistedTag);
   }
   const tags = filterAffixTags(routes.value);
   affixTags.value = tags;
@@ -251,6 +286,20 @@ const initTags = () => {
     }
   }
   tagsViewStore.enforceCapacity(route.path);
+};
+
+const tagsBooted = ref(false);
+const bootTags = () => {
+  if (tagsBooted.value || permissionStore.getRoutes().length === 0) {
+    return;
+  }
+  tagsBooted.value = true;
+  initTags();
+  const accepted = addTags();
+  if (accepted) {
+    lastAcceptedFullPath.value = route.fullPath;
+  }
+  nextTick(() => updateArrowState());
 };
 
 const addTags = () => {
@@ -475,9 +524,8 @@ const handleScroll = () => {
 };
 
 onMounted(() => {
-  initTags();
-  addTags();
-  lastAcceptedFullPath.value = route.fullPath;
+  bootTags();
+  watch(() => permissionStore.routes.length, () => bootTags());
   removeGuard = router.beforeEach(to => {
     if (tagsViewStore.willAccept(to)) {
       return true;

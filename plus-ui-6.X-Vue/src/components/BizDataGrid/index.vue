@@ -1,9 +1,10 @@
 <template>
-  <div ref="rootRef" class="biz-data-grid">
+  <div ref="rootRef" class="biz-data-grid" :class="`biz-data-grid--${appSize}`">
     <div ref="toolbarRef">
     <GridToolbar
       :keyword="keyword"
       :placeholder="keywordPlaceholder"
+      :show-keyword="showKeyword"
       :filters="filters"
       :columns="columns"
       :hidden-fields="hiddenFields"
@@ -22,11 +23,13 @@
       class="biz-data-grid__table"
       border
       show-overflow
+      :size="vxeSize"
       :show-header-overflow="false"
       :height="tableHeight"
       :data="data"
       :loading="loading"
       :row-config="{ keyField: rowKey, isHover: true }"
+      :cell-config="cellConfig"
       :checkbox-config="{ highlight: true }"
       :scroll-x="{ enabled: true, gt: 0 }"
       :scroll-y="{ enabled: true, gt: 0 }"
@@ -36,7 +39,7 @@
     >
       <vxe-column type="checkbox" width="48" align="center" fixed="left" />
       <template #empty>
-        <el-empty description="暂无数据" :image-size="72" />
+        <el-empty description="暂无数据" :image-size="emptyImageSize" />
       </template>
       <vxe-column
         v-for="column in visibleColumns"
@@ -121,6 +124,7 @@ import { CaretBottom, CaretTop, Filter } from '@element-plus/icons-vue';
 import type { VxeTableInstance } from 'vxe-table';
 import cache from '@/plugins/cache';
 import { useGridQuery } from '@/hooks/table/useGridQuery';
+import { useAppStore } from '@/store/modules/app';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 import { clearGridWorkspace, gridWorkspaceKey, readGridWorkspace, writeGridWorkspace } from '@/utils/gridWorkspace';
 import GridFilterPopover from './components/GridFilterPopover.vue';
@@ -136,8 +140,10 @@ const props = withDefaults(
     rowKey?: string;
     columnStorageKey?: string;
     keywordPlaceholder?: string;
+    showKeyword?: boolean;
     actionWidth?: number | string;
     pageSize?: number;
+    initialFilters?: GridFilterCondition[];
   }>(),
   {
     loading: false,
@@ -145,8 +151,10 @@ const props = withDefaults(
     rowKey: 'id',
     columnStorageKey: '',
     keywordPlaceholder: '搜索',
+    showKeyword: true,
     actionWidth: 160,
-    pageSize: 10
+    pageSize: 10,
+    initialFilters: () => []
   }
 );
 
@@ -168,10 +176,28 @@ const hiddenFields = ref<string[]>([]);
 let keywordTimer = 0;
 
 const route = useRoute();
+const appStore = useAppStore();
+const appSize = computed(() => appStore.size || 'default');
+const vxeSize = computed(() => {
+  if (appSize.value === 'large') {
+    return 'large';
+  }
+  if (appSize.value === 'small') {
+    return 'mini';
+  }
+  return 'medium';
+});
+const rowHeight = computed(() => (appSize.value === 'large' ? 54 : appSize.value === 'small' ? 32 : 42));
+const emptyImageSize = computed(() => (appSize.value === 'large' ? 96 : appSize.value === 'small' ? 48 : 72));
+const cellConfig = computed(() => ({
+  height: rowHeight.value
+}));
 const { pageNum, pageSize, keyword, filters, sort, state, nextRequestId, upsertFilter, removeFilter, clearQuery, setKeyword, setSort, setPage, replaceState } =
   useGridQuery({ pageSize: props.pageSize });
 
-const workspaceKey = computed(() => gridWorkspaceKey(route.path, props.columnStorageKey));
+// 刷新页签会先跳到 /redirect，卸载时 route.path 已经变了。工作区键固定用打开时的页面路径。
+const pagePath = route.path;
+const workspaceKey = computed(() => gridWorkspaceKey(pagePath, props.columnStorageKey));
 const pendingScroll = ref<{ left: number; top: number } | null>(null);
 let scrollLock = false;
 let persistTimer = 0;
@@ -190,6 +216,8 @@ if (savedWorkspace) {
   if (savedWorkspace.scrollTop > 0 || savedWorkspace.scrollLeft > 0) {
     pendingScroll.value = { left: savedWorkspace.scrollLeft, top: savedWorkspace.scrollTop };
   }
+} else if (props.initialFilters.length) {
+  replaceState({ filters: props.initialFilters });
 }
 
 const visibleColumns = computed(() => props.columns.filter(column => !hiddenFields.value.includes(column.field)));
@@ -298,6 +326,20 @@ const removeCondition = (condition: GridFilterCondition) => {
 const clearAll = () => {
   window.clearTimeout(keywordTimer);
   clearQuery();
+  emitQuery();
+};
+
+const upsertExternalFilter = (condition: GridFilterCondition) => {
+  upsertFilter(condition);
+  emitQuery();
+};
+
+const removeExternalFilter = (field: string) => {
+  const current = filters.value.find(item => item.field === field);
+  if (!current) {
+    return;
+  }
+  removeFilter(current.id);
   emitQuery();
 };
 
@@ -438,6 +480,13 @@ watch(
   }
 );
 
+watch(appSize, () => {
+  nextTick(() => {
+    measure();
+    tableRef.value?.recalculate?.(true);
+  });
+});
+
 onMounted(() => {
   loadColumns();
   measure();
@@ -457,26 +506,59 @@ onBeforeUnmount(() => {
   window.clearTimeout(persistTimer);
   window.removeEventListener('resize', measure);
   window.removeEventListener('beforeunload', persistWorkspace);
-  const stillOpen = useTagsViewStore().visitedViews.some(view => view.path === route.path);
+  const stillOpen = useTagsViewStore().visitedViews.some(view => view.path === pagePath);
   if (stillOpen) {
     workspaceAlive = true;
     persistWorkspace();
     workspaceAlive = false;
     return;
   }
-  clearGridWorkspace(route.path);
+  clearGridWorkspace(pagePath);
 });
 
-defineExpose({ refresh: emitQuery, clear: clearAll });
+defineExpose({ refresh: emitQuery, clear: clearAll, upsertExternalFilter, removeExternalFilter });
 </script>
 
 <style lang="scss" scoped>
 .biz-data-grid {
+  --biz-grid-font-size: 14px;
+  --biz-grid-search-width: 260px;
+  --biz-grid-chip-height: 26px;
+  --biz-grid-icon: 16px;
   padding: 12px;
   background: var(--app-surface-bg);
   border: 1px solid var(--app-surface-border);
   border-radius: 8px;
   color: var(--app-text-title);
+  font-size: var(--biz-grid-font-size);
+}
+
+.biz-data-grid--large {
+  --biz-grid-font-size: 14px;
+  --biz-grid-search-width: 320px;
+  --biz-grid-chip-height: 32px;
+  --biz-grid-icon: 18px;
+  --vxe-ui-font-size-large: 14px;
+  --vxe-ui-table-row-height-large: 54px;
+  --vxe-ui-table-cell-padding-large: 12px;
+  padding: 14px;
+}
+
+.biz-data-grid--default {
+  --vxe-ui-font-size-medium: 14px;
+  --vxe-ui-table-row-height-medium: 42px;
+  --vxe-ui-table-cell-padding-medium: 8px;
+}
+
+.biz-data-grid--small {
+  --biz-grid-font-size: 12px;
+  --biz-grid-search-width: 220px;
+  --biz-grid-chip-height: 22px;
+  --biz-grid-icon: 14px;
+  --vxe-ui-font-size-mini: 12px;
+  --vxe-ui-table-row-height-mini: 32px;
+  --vxe-ui-table-cell-padding-mini: 4px;
+  padding: 8px;
 }
 
 .biz-data-grid__table {
@@ -530,6 +612,7 @@ defineExpose({ refresh: emitQuery, clear: clearAll });
   gap: 2px;
   width: 100%;
   min-width: 0;
+  font-size: var(--biz-grid-font-size);
 }
 
 .biz-data-grid__title {
@@ -559,16 +642,16 @@ defineExpose({ refresh: emitQuery, clear: clearAll });
 
 .biz-data-grid__sort {
   flex-direction: column;
-  width: 18px;
-  height: 24px;
+  width: calc(var(--biz-grid-icon) + 2px);
+  height: calc(var(--biz-grid-icon) + 8px);
   color: var(--el-text-color-regular);
 }
 
 .biz-data-grid__sort .el-icon {
-  width: 14px;
-  height: 12px;
-  font-size: 12px;
-  line-height: 12px;
+  width: var(--biz-grid-icon);
+  height: calc(var(--biz-grid-icon) - 4px);
+  font-size: calc(var(--biz-grid-icon) - 4px);
+  line-height: 1;
 }
 
 .biz-data-grid__sort.is-asc .biz-data-grid__sort-down,
@@ -583,9 +666,10 @@ defineExpose({ refresh: emitQuery, clear: clearAll });
 }
 
 .biz-data-grid__icon {
-  width: 22px;
-  height: 22px;
+  width: calc(var(--biz-grid-icon) + 6px);
+  height: calc(var(--biz-grid-icon) + 6px);
   color: var(--el-text-color-secondary);
+  font-size: var(--biz-grid-icon);
 }
 
 .biz-data-grid__icon.is-active,

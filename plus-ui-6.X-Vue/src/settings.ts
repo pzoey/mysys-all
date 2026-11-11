@@ -29,9 +29,9 @@ const setting: DefaultSettings = {
   tagsView: true,
 
   /**
-   * 持久化标签页
+   * 持久化标签页。刷新后恢复已打开的页签，不恢复组件实例。
    */
-  tagsViewPersist: false,
+  tagsViewPersist: true,
 
   /**
    * 显示页签图标

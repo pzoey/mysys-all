@@ -259,6 +259,7 @@ const saveSetting = () => {
   }
   settings.value.tagsView = storeSettings.value.tagsView;
   settings.value.tagsViewPersist = storeSettings.value.tagsViewPersist;
+  settings.value.tagsViewPersistChosen = true;
   settings.value.tagsIcon = storeSettings.value.tagsIcon;
   settings.value.fixedHeader = storeSettings.value.fixedHeader;
   settings.value.sidebarLogo = storeSettings.value.sidebarLogo;
