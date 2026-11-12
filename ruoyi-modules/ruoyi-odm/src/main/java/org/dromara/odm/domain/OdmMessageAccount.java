@@ -30,6 +30,7 @@ public class OdmMessageAccount extends BaseEntity {
     /** enabled。 */
     private Boolean enabled;
     /** cursor。 */
+    @TableField("`cursor`")
     private String cursor;
     /** uidValidity。 */
     private String uidValidity;

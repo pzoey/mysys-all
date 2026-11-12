@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS odm_message_account (
   folder_name varchar(255) NOT NULL DEFAULT 'INBOX',
   owner_user_id bigint NOT NULL,
   enabled tinyint NOT NULL DEFAULT 0,
-  cursor varchar(100) NULL,
+  `cursor` varchar(100) NULL,
   uid_validity varchar(100) NULL,
   create_dept bigint NULL,
   create_by bigint NULL,
