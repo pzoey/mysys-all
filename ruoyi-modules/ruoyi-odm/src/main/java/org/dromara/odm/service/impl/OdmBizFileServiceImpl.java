@@ -22,9 +22,14 @@ import java.util.List;
 public class OdmBizFileServiceImpl implements IOdmBizFileService {
     private final OdmBizFileMapper fileMapper;
     private final OssService ossService;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private org.dromara.odm.service.IOdmMessageCenterService messageCenter;
+    private boolean messageSource(String type) { return "message".equals(type) || "communication".equals(type); }
 
     @Override
     public List<OdmBizFileVo> listByBiz(String bizType, Long bizId) {
+        if (messageSource(bizType)) messageCenter.assertSourceAccess(bizType,bizId,"odm:file:list");
         return fileMapper.selectVoList(Wrappers.<OdmBizFile>lambdaQuery()
             .eq(OdmBizFile::getBizType, bizType)
             .eq(OdmBizFile::getBizId, bizId)
@@ -34,6 +39,11 @@ public class OdmBizFileServiceImpl implements IOdmBizFileService {
 
     @Override
     public Boolean insertByBo(OdmBizFileBo bo) {
+        if (messageSource(bo.getBizType())) {
+            messageCenter.assertSourceAccess(bo.getBizType(),bo.getBizId(),"odm:file:add");
+            messageCenter.assertFileAccess(bo.getOssId());
+            if ("message".equals(bo.getBizType())) throw new ServiceException("原始消息附件不可修改");
+        }
         if (StringUtils.isBlank(bo.getBizType()) || bo.getBizId() == null || bo.getOssId() == null) {
             throw new ServiceException("附件参数不完整");
         }
@@ -52,6 +62,13 @@ public class OdmBizFileServiceImpl implements IOdmBizFileService {
 
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
+        for (var row : fileMapper.selectByIds(ids)) {
+            if (messageSource(row.getBizType())) {
+                messageCenter.assertSourceAccess(row.getBizType(),row.getBizId(),"odm:file:remove");
+                if ("message".equals(row.getBizType())) throw new ServiceException("原始消息附件不可删除");
+            }
+        }
         return fileMapper.deleteByIds(ids) > 0;
     }
 }
+
