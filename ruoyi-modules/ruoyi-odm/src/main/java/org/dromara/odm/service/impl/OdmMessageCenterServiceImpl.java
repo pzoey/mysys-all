@@ -371,7 +371,12 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
         if(r.getCredentialRef()==null||!r.getCredentialRef().matches("ODM_MAIL_[A-Z0-9_]+"))throw new ServiceException("凭据必须引用ODM_MAIL_前缀环境变量");user(r.getOwnerUserId());if(r.getOwnerUserId()==null)throw new ServiceException("接收处理人必填");
         if(r.getFolderName()==null||r.getFolderName().isBlank())r.setFolderName("INBOX");
         var e=MapstructUtils.convert(r,OdmMessageAccount.class);if(e.getEnabled()==null)e.setEnabled(false);
-        if(e.getAccountId()==null)accountMapper.insert(e);else{account(e.getAccountId());accountMapper.updateById(e);}return accountMapper.selectVoById(e.getAccountId());
+        if(e.getAccountId()==null)accountMapper.insert(e);else{
+            account(e.getAccountId());var original=accountMapper.selectById(e.getAccountId());
+            if(original.getCursor()!=null && (!Objects.equals(original.getHost(),e.getHost()) || !Objects.equals(original.getUsername(),e.getUsername()) || !Objects.equals(original.getFolderName(),e.getFolderName()) || !Objects.equals(original.getChannel(),e.getChannel())))
+                throw new ServiceException("已同步账户不能更换服务器、邮箱或文件夹，请新建渠道账户");
+            accountMapper.updateById(e);
+        }return accountMapper.selectVoById(e.getAccountId());
     }
     public OdmMessageAccountVo account(Long id) {
         require("odm:messageAccount:list");var rows=accountMapper.scopedList(Wrappers.<OdmMessageAccount>lambdaQuery().eq(OdmMessageAccount::getAccountId,id));if(rows.isEmpty())throw new ServiceException("渠道账户不存在或不在数据范围");return rows.getFirst();
@@ -382,7 +387,12 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
     @Override @Transactional(rollbackFor=Exception.class)
     public Long createLeadTask(OdmMessageLeadTaskBo r) {
         require("odm:task:add");var m=message(r.getMessageId());lockMessage(r.getMessageId());m=message(r.getMessageId());
-        if(m.getOriginTaskId()!=null)return m.getOriginTaskId();if(m.getCustomerId()==null)throw new ServiceException("消息尚未确认客户");object("project",r.getProjectId(),m.getCustomerId());
+        if(m.getOriginTaskId()!=null){
+            object("task",m.getOriginTaskId(),m.getCustomerId());var old=taskMapper.selectById(m.getOriginTaskId());
+            if(!Objects.equals(old.getProjectId(),r.getProjectId()) || !Objects.equals(old.getTaskName(),r.getProductName()) || !Objects.equals(old.getTaskType(),r.getBusinessType()) || !Objects.equals(old.getDemandDesc(),r.getRequirements()))
+                throw new ServiceException("该消息已创建线索任务，重复调用内容必须一致");
+            return m.getOriginTaskId();
+        }if(m.getCustomerId()==null)throw new ServiceException("消息尚未确认客户");object("project",r.getProjectId(),m.getCustomerId());
         if(r.getProjectId()==null)throw new ServiceException("必须指定现有ODM项目");text(r.getProductName(),"产品名称",200);oneOf(r.getBusinessType(),"业务类型","1","2","3");
         var bo=new OdmTaskBo();bo.setProjectId(r.getProjectId());bo.setTaskName(r.getProductName());bo.setTaskType(r.getBusinessType());bo.setDemandDesc(r.getRequirements());
         bo.setTaskCode("MSG-"+r.getMessageId());taskService.insertByBo(bo);
