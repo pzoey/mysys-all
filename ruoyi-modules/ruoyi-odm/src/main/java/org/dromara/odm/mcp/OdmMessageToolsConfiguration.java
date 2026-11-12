@@ -47,7 +47,7 @@ public class OdmMessageToolsConfiguration {
             return call(dingUserId,"odm:customerMessage:query",() -> service.thread(threadId,messageId));
         }
         @Tool(name="getMessageAttachments",description="读取消息附件和文件中心预览信息；必须具备消息和文件读取权限")
-        public List<OdmMessageAttachmentVo> getMessageAttachments(@ToolParam(description="可信钉钉流程自动注入的员工userid，不接受模型猜测") String dingUserId,
+        public List<OdmMessageFileVo> getMessageAttachments(@ToolParam(description="可信钉钉流程自动注入的员工userid，不接受模型猜测") String dingUserId,
             @ToolParam(description="messageId，详见D19工具Schema",required=true) Long messageId) {
             return call(dingUserId,"odm:customerMessage:query",() -> service.attachments("message",messageId));
         }

@@ -200,14 +200,14 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
         else if ("communication".equals(type)) communicationRow(id);
         else throw new ServiceException("无效附件业务类型");
     }
-    @Override public List<OdmMessageAttachmentVo> attachments(String type, Long id) {
+    @Override public List<OdmMessageFileVo> attachments(String type, Long id) {
         source(type,id); require("odm:file:list");
         return fileService.listByBiz(type,id).stream().map(f -> {
             var info = ossService.selectByIds(String.valueOf(f.getOssId()));
             var o = info.isEmpty() ? null : info.getFirst();
             var metadata = "message".equals(type) ? attachmentMapper.selectList(Wrappers.<OdmMessageAttachment>lambdaQuery().eq(OdmMessageAttachment::getMessageId,id).eq(OdmMessageAttachment::getOssId,f.getOssId())) : java.util.List.<OdmMessageAttachment>of();
             var meta = metadata.isEmpty()?null:metadata.getFirst();
-            return new OdmMessageAttachmentVo(f.getFileId(),f.getOssId(),f.getFileNameSnapshot(),meta==null?(o==null?null:o.getFileSuffix()):meta.getContentType(),meta==null?null:meta.getFileSize(),o==null?null:o.getUrl());
+            return new OdmMessageFileVo(f.getFileId(),f.getOssId(),f.getFileNameSnapshot(),meta==null?(o==null?null:o.getFileSuffix()):meta.getContentType(),meta==null?null:meta.getFileSize(),o==null?null:o.getUrl());
         }).toList();
     }
     @Override @Transactional(rollbackFor=Exception.class)

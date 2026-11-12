@@ -58,7 +58,7 @@ public class OdmMessageCenterController extends BaseController {
     @SaCheckPermission("odm:task:add") @Log(title="消息转线索任务",businessType=BusinessType.INSERT) @RepeatSubmit @PostMapping("/leadTask")
     public R<Long> lead(@RequestBody OdmMessageLeadTaskBo r){return R.ok(service.createLeadTask(r));}
     @SaCheckPermission("odm:file:list") @GetMapping("/attachments")
-    public R<List<OdmMessageAttachmentVo>> attachments(String sourceType,Long sourceId){return R.ok(service.attachments(sourceType,sourceId));}
+    public R<List<OdmMessageFileVo>> attachments(String sourceType,Long sourceId){return R.ok(service.attachments(sourceType,sourceId));}
     @SaCheckPermission("odm:file:add") @Log(title="消息沟通附件",businessType=BusinessType.INSERT) @RepeatSubmit @PostMapping("/attachments")
     public R<Void> attachment(String sourceType,Long sourceId,Long ossId){service.addAttachment(sourceType,sourceId,ossId);return R.ok();}
     @SaCheckPermission("odm:file:remove") @Log(title="消息沟通附件",businessType=BusinessType.DELETE) @DeleteMapping("/attachments/{fileId}")

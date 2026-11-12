@@ -456,9 +456,108 @@ P0：阻断完整链路或可能损失数据；P1：明显错误、越过既有�
 | 当前状态 | 进行中 |
 | 实现说明 | 2026-11-12 用户澄清：直接在现有分支继续；MCP传钉钉员工ID，复用业务系统记录；AI结果由外部审批流程确认后通过MCP写入，系统承担记录和沉淀；需要客户联系人表。已按此更新实现：12张物理表、共享Service、15项真实MCP工具、IMAPS接收/游标/日志/任务、联系人与沟通页面及客户/项目/任务详情集成。员工映射复用sys_social.access_code，不另建员工绑定；审批来源/编号及确认内容单独归档，不重复发起审批。原始邮件不可编辑，HTML按文本显示。数据库及菜单脚本仅编写，尚未执行。<br>前序检查历史保留： 2026-11-12：创建独立分支 codex/odm-customer-message-center；已读取根 AGENTS、PRD、开发规范及编码规范入口，检查仓库目录、现有 MCP API Key Filter、MCP 模拟工具、客户实体与客户列表。发现：现有 MCP 只验证应用 API Key，演示 callerUserId 明确未经身份验证；客户无独立详情页；ODM 客户实体无 email/contactId，仓库目录未发现联系人模块。关键待明确：真实 MCP 调用身份采用受限服务账号还是员工身份；人工确认是否限定 Web 登录人员；contactId 是否本期新增轻量客户联系人。页面方案：列表复制现有 ODM Grid 页面；消息/沟通详情复制项目详情卡片/Tab；文件复用 OdmFilePanel/现有 OSS；客户入口在现有列表增量集成或按确认增加详情。命令行 git ls-remote 因缺少 GitHub 凭据失败，GitHub 连接可读取及写入；尚未具备本地编译条件。业务代码尚未实施，待关键模型澄清。 |
 | 涉及文件 | 实际变更详见同PR差异；新后端主要为ruoyi-odm的OdmMessageCenterController、IOdmMessageCenterService/OdmMessageCenterServiceImpl、OdmMessageSyncService、message适配包、mcp/OdmMessageToolsConfiguration、12组Entity/Mapper/VO、请求BO；ruoyi-api新增DingTalkIdentityService/BusinessFileIngress，ruoyi-system实现复用绑定及文件上传；LoginHelper增加受控服务端身份作用域；前端messageCenter API、消息/沟通/账户/客户详情及3个业务面板，项目/任务/客户列表增量集成，OdmFilePanel及OdmBizFileServiceImpl增量权限保护。数据库变更：script/sql/update/update_odm_customer_message_center.sql（12张新表）及update_odm_customer_message_menu.sql（菜单/权限，不自动全授角色）。文档：客户消息中心设计与实现说明.md、客户消息中心_MCP_API_List.json（15项输入及返回Schema）。<br>前序记录： 本次实际修改：docs/基础优化/ODM演示版PRD.md。已核查参考：ruoyi-common/ruoyi-common-mcp/src/main/java/org/dromara/common/mcp/config/McpApiKeyFilterConfiguration.java、OdmMcpDemoToolsConfiguration.java；ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmCustomer.java；plus-ui-6.X-Vue/src/views/odm/customer/index.vue。数据库变更及 MCP 方法实现：尚未编写。 |
-| 对应 PR | 尚未创建；关键模型待澄清，未达到待验收条件。 |
-| 验证结果 | 2026-11-12：Java编译器语法解析覆盖ODM123份源码（含新增测试）及服务身份相关源码，无语法错误；Vue compiler-sfc覆盖25份ODM页面/组件的script setup及模板编译，错误0；15项工具Schema名称唯一且包含input/outputSchema。限制：本地只取得任务相关源码，未完成全工程依赖编译；MIME/线程/身份作用域JUnit已编写，尚未执行。正在通过独立Draft PR触发仓库现有CI；未执行SQL/真实邮箱/页面验收。不把语法解析当作完整编译或业务实测。<br>前序记录： 2026-11-12：完成上述静态核查；需求编号按当前分支最大 D18 递增为 D19，保留原台账。未运行编译、单测、SQL、真实邮箱同步、MCP 业务联调或页面验收。 |
+| 对应 PR | [PR #15](https://github.com/pzoey/mysys-all/pull/15)，目标6.X，现有分支codex/odm-customer-message-center；不直接合并。 |
+| 数据库变更 | 独立增量DDL与菜单脚本：`script/sql/update/update_odm_customer_message_center.sql`、`script/sql/update/update_odm_customer_message_menu.sql`，12张新表，未执行。原始消息幂等、联系人邮箱检索、消息线程、业务关系唯一、沟通请求幂等、审批来源唯一及处理/同步历史索引已编写。 |
+| MCP接口清单 | `searchCustomerMessages`、`getCustomerMessageDetail`、`getMessageThread`、`getMessageAttachments`、`getCustomerCommunicationHistory`、`getBusinessCommunicationHistory`、`createCustomerCommunication`、`updateCustomerMessageStatus`、`linkCustomerMessage`、`unlinkCustomerMessage`、`saveMessageAiAnalysis`、`confirmMessageAnalysis`、`getMessageProcessingInbox`、`createLeadTaskFromMessage`、`getMessageSyncStatus`；真实业务工具，共15项，合同见同目录《客户消息中心_MCP_API_List.json》。 |
+| 验证结果 | 2026-11-12：Java编译器语法解析覆盖ODM124份源码（含新增测试）及服务身份相关源码，无语法错误；Vue compiler-sfc覆盖25份ODM页面/组件的script setup及模板编译，错误0；15项工具Schema名称唯一且包含input/outputSchema。限制：本地只取得任务相关源码，未完成全工程依赖编译；MIME/线程/身份作用域JUnit已编写，尚未执行。正在通过独立Draft PR触发仓库现有CI；未执行SQL/真实邮箱/页面验收。不把语法解析当作完整编译或业务实测。<br>前序记录： 2026-11-12：完成上述静态核查；需求编号按当前分支最大 D18 递增为 D19，保留原台账。未运行编译、单测、SQL、真实邮箱同步、MCP 业务联调或页面验收。 |
 | 验收记录 | 尚无用户明确确认测试通过。 |
+
+
+<details>
+<summary>D19 本次实际变更文件</summary>
+
+```text
+docs/基础优化/ODM演示版PRD.md
+docs/基础优化/客户消息中心_MCP_API_List.json
+docs/基础优化/客户消息中心设计与实现说明.md
+plus-ui-6.X-Vue/src/api/odm/messageCenter/index.ts
+plus-ui-6.X-Vue/src/api/odm/messageCenter/types.ts
+plus-ui-6.X-Vue/src/views/odm/communication/detail.vue
+plus-ui-6.X-Vue/src/views/odm/communication/index.vue
+plus-ui-6.X-Vue/src/views/odm/components/OdmCommunicationPanel.vue
+plus-ui-6.X-Vue/src/views/odm/components/OdmContactPanel.vue
+plus-ui-6.X-Vue/src/views/odm/components/OdmFilePanel.vue
+plus-ui-6.X-Vue/src/views/odm/components/OdmMessageRelationsForm.vue
+plus-ui-6.X-Vue/src/views/odm/customer-message/detail.vue
+plus-ui-6.X-Vue/src/views/odm/customer-message/index.vue
+plus-ui-6.X-Vue/src/views/odm/customer/detail.vue
+plus-ui-6.X-Vue/src/views/odm/customer/index.vue
+plus-ui-6.X-Vue/src/views/odm/message-account/index.vue
+plus-ui-6.X-Vue/src/views/odm/project/detail.vue
+plus-ui-6.X-Vue/src/views/odm/task/detail.vue
+ruoyi-api/src/main/java/org/dromara/system/api/BusinessFileIngress.java
+ruoyi-api/src/main/java/org/dromara/system/api/DingTalkIdentityService.java
+ruoyi-common/ruoyi-common-satoken/src/main/java/org/dromara/common/satoken/utils/LoginHelper.java
+ruoyi-common/ruoyi-common-satoken/src/test/java/org/dromara/common/satoken/utils/LoginHelperServiceUserTest.java
+ruoyi-modules/ruoyi-odm/pom.xml
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/controller/OdmMessageCenterController.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmCommunicationMessage.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmCustomerCommunication.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmCustomerContact.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmCustomerMessage.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageAccount.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageAnalysis.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageAttachment.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageParticipant.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageProcessing.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageRelation.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageSync.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmMessageThread.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmCustomerCommunicationBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmCustomerContactBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageAccountBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageAnalysisBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageConfirmationBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageLeadTaskBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageQueryBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageRelationBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/bo/OdmMessageStatusBo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmCommunicationDetailVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmCommunicationMessageVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmCustomerCommunicationVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmCustomerContactVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmCustomerMessageVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageAccountVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageAnalysisVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageAttachmentVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageBusinessContextVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageDetailVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageParticipantVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageProcessingVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageRelationVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageSyncVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageThreadVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/job/OdmMessageSyncJob.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmCommunicationMessageMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmCustomerCommunicationMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmCustomerContactMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmCustomerMessageMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageAccessMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageAccountMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageAnalysisMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageAttachmentMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageParticipantMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageProcessingMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageRelationMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageSyncMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mapper/OdmMessageThreadMapper.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/mcp/OdmMessageToolsConfiguration.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/message/ImapMessageChannelAdapter.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/message/MessageChannelAdapter.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/service/IOdmMessageCenterService.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/service/impl/OdmBizFileServiceImpl.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/service/impl/OdmMessageCaller.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/service/impl/OdmMessageCenterServiceImpl.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/service/impl/OdmMessageSyncService.java
+ruoyi-modules/ruoyi-odm/src/test/java/org/dromara/odm/message/ImapMessageChannelAdapterTest.java
+ruoyi-modules/ruoyi-odm/src/test/java/org/dromara/odm/service/impl/OdmMessageThreadTest.java
+ruoyi-modules/ruoyi-system/src/main/java/org/dromara/system/service/impl/BusinessFileIngressImpl.java
+ruoyi-modules/ruoyi-system/src/main/java/org/dromara/system/service/impl/DingTalkIdentityServiceImpl.java
+script/sql/update/update_odm_customer_message_center.sql
+script/sql/update/update_odm_customer_message_menu.sql
+```
+
+</details>
 
 ## 5. 页面一致性与复用清单
 

@@ -10,7 +10,7 @@ public interface IOdmMessageCenterService {
     OdmCustomerMessageVo message(Long id);
     OdmMessageDetailVo detail(Long id, boolean thread, boolean attachments);
     List<OdmCustomerMessageVo> thread(Long threadId, Long messageId);
-    List<OdmMessageAttachmentVo> attachments(String sourceType, Long sourceId);
+    List<OdmMessageFileVo> attachments(String sourceType, Long sourceId);
     List<OdmMessageRelationVo> link(Long messageId, OdmMessageRelationBo request);
     void unlink(Long messageId, Long relationId);
     OdmCustomerMessageVo status(OdmMessageStatusBo request);
