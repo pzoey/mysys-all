@@ -27,6 +27,7 @@ public class OdmMessageAccount extends BaseEntity {
     private String folderName;
     /** ownerUserId。 */
     private Long ownerUserId;
+    private Long ownerDeptId;
     /** enabled。 */
     private Boolean enabled;
     /** cursor。 */

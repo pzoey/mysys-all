@@ -16,6 +16,7 @@ public class OdmMessageAccountVo implements Serializable {
     private String username;
     private String folderName;
     private Long ownerUserId;
+    private Long ownerDeptId;
     private Boolean enabled;
     private String cursor;
     private String uidValidity; 

@@ -70,7 +70,7 @@ public class OdmMessageSyncService {
         // base64保留字节级RFC822，不受正文字符集转换影响。
         m.setContentHash(contentHash);m.setRawContent(Base64.getEncoder().encodeToString(in.raw()));m.setRawOssId(files.upload(in.raw(),"original.eml","message/rfc822"));
         m.setSender(in.participants().stream().filter(p->"FROM".equals(p.role())).map(MessageChannelAdapter.Participant::address).findFirst().orElse(null));
-        m.setCreateBy(account.getOwnerUserId());m.setUpdateBy(account.getOwnerUserId());m.setCreateDept(account.getCreateDept());messageMapper.insert(m);
+        m.setCreateBy(account.getOwnerUserId());m.setUpdateBy(account.getOwnerUserId());m.setCreateDept(account.getOwnerDeptId());messageMapper.insert(m);
         for(var p:in.participants()){var e=new OdmMessageParticipant();e.setMessageId(m.getMessageId());e.setParticipantRole(p.role());e.setAddress(p.address());e.setDisplayName(p.displayName());participantMapper.insert(e);}
         int sort=0;
         for(var attachment:in.attachments()){

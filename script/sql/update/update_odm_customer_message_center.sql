@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS odm_message_account (
   credential_ref varchar(100) NOT NULL,
   folder_name varchar(255) NOT NULL DEFAULT 'INBOX',
   owner_user_id bigint NOT NULL,
+  owner_dept_id bigint NULL,
   enabled tinyint NOT NULL DEFAULT 0,
   `cursor` varchar(100) NULL,
   uid_validity varchar(100) NULL,

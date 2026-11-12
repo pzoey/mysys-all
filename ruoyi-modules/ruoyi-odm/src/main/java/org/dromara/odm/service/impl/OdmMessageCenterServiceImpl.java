@@ -370,7 +370,7 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
         oneOf(r.getChannel(),"渠道","EMAIL");if(r.getPort()==null)r.setPort(993);if(r.getPort()<1||r.getPort()>65535)throw new ServiceException("端口无效");
         if(r.getCredentialRef()==null||!r.getCredentialRef().matches("ODM_MAIL_[A-Z0-9_]+"))throw new ServiceException("凭据必须引用ODM_MAIL_前缀环境变量");user(r.getOwnerUserId());if(r.getOwnerUserId()==null)throw new ServiceException("接收处理人必填");
         if(r.getFolderName()==null||r.getFolderName().isBlank())r.setFolderName("INBOX");
-        var e=MapstructUtils.convert(r,OdmMessageAccount.class);if(e.getEnabled()==null)e.setEnabled(false);
+        var e=MapstructUtils.convert(r,OdmMessageAccount.class);e.setOwnerDeptId(userService.selectById(r.getOwnerUserId()).getDeptId());if(e.getEnabled()==null)e.setEnabled(false);
         if(e.getAccountId()==null)accountMapper.insert(e);else{
             account(e.getAccountId());var original=accountMapper.selectById(e.getAccountId());
             if(original.getCursor()!=null && (!Objects.equals(original.getHost(),e.getHost()) || !Objects.equals(original.getUsername(),e.getUsername()) || !Objects.equals(original.getFolderName(),e.getFolderName()) || !Objects.equals(original.getChannel(),e.getChannel())))
