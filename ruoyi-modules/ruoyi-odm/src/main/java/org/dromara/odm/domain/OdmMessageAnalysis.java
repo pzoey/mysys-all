@@ -13,6 +13,7 @@ public class OdmMessageAnalysis extends BaseEntity {
     private Long analysisId;
     /** messageId。 */
     private Long messageId;
+    private String requestHash;
     /** summary。 */
     private String summary;
     /** extractedRequirements。 */

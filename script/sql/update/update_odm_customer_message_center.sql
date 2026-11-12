@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS odm_communication_message (
 
 CREATE TABLE IF NOT EXISTS odm_message_analysis (
   analysis_id bigint NOT NULL,
+  request_hash varchar(64) NULL,
   message_id bigint NOT NULL,
   summary text NULL,
   extracted_requirements longtext NULL,
@@ -206,6 +207,7 @@ CREATE TABLE IF NOT EXISTS odm_message_analysis (
   update_time datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (analysis_id),
   KEY ix_analysis_message (message_id,analysis_id),
+  UNIQUE KEY uk_analysis_request (message_id,create_by,request_hash),
   UNIQUE KEY uk_analysis_approval (approval_source,approval_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

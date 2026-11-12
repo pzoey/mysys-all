@@ -22,10 +22,12 @@ const columns=computed<BizGridColumn[]>(()=>[
  {field:'receivedAt',title:'接收时间',minWidth:170},
  {field:'channel',title:'渠道',width:110,filterable:true,filterType:'enum',multiple:false,options:[{label:'邮件',value:'EMAIL'},{label:'钉钉',value:'DINGTALK'},{label:'官网表单',value:'FORM'}]},
  {field:'sender',title:'发件人',minWidth:170},
- {field:'customerId',title:'客户',minWidth:150,filterable:true,filterType:'enum',multiple:false,options:customers.value},
+ {field:'customerName',filterField:'customerId',title:'客户',minWidth:150,filterable:true,filterType:'enum',multiple:false,options:customers.value},
  {field:'subject',title:'主题',minWidth:260},
  {field:'status',title:'状态',width:130,filterable:true,filterType:'enum',multiple:false,options:[{label:'待处理',value:'NEW'},{label:'处理中',value:'PROCESSING'},{label:'已处理',value:'DONE'},{label:'忽略',value:'IGNORED'}]},
- {field:'assigneeId',title:'处理人',width:150}
+ {field:'projectNames',title:'关联项目',minWidth:150},
+ {field:'leadTaskNames',title:'关联线索任务',minWidth:160},
+ {field:'assigneeName',title:'处理人',width:150}
 ]);
 const toQuery=(s:GridQueryState):Query=>{
  const q:Query={pageNum:s.pageNum,pageSize:s.pageSize,keyword:s.keyword,startTime:dateRange.value?.[0],endTime:dateRange.value?.[1]};

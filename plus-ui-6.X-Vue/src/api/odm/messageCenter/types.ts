@@ -28,6 +28,10 @@ export interface MessageThread {
   subject?: string;
 }
 export interface CustomerMessage {
+  customerName?: string;
+  assigneeName?: string;
+  projectNames?: string;
+  leadTaskNames?: string;
   messageId: Id;
   accountId?: Id;
   threadId?: Id;
@@ -74,6 +78,9 @@ export interface MessageRelation {
   active?: boolean;
 }
 export interface CustomerCommunication {
+  customerName?: string;
+  contactName?: string;
+  nextOwnerName?: string;
   communicationId: Id;
   communicationCode?: string;
   requestKey?: string;

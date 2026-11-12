@@ -28,5 +28,9 @@ public class OdmCustomerMessageVo implements Serializable {
     private String rawContent;
     private String contentHash;
     private Long originTaskId; 
+    private String customerName;
+    private String assigneeName;
+    private String projectNames;
+    private String leadTaskNames;
     private LocalDateTime createTime;
 }

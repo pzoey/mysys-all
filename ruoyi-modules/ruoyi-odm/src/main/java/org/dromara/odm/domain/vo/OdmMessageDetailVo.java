@@ -5,4 +5,4 @@ import java.util.List;
 public record OdmMessageDetailVo(OdmCustomerMessageVo message, List<OdmMessageParticipantVo> participants,
     List<OdmCustomerMessageVo> thread, List<OdmMessageAttachmentVo> attachments,
     List<OdmMessageRelationVo> relations, List<OdmMessageAnalysisVo> analyses,
-    List<OdmMessageProcessingVo> processing, PageResult<OdmCustomerCommunicationVo> communications) {}
+    List<OdmMessageProcessingVo> processing, PageResult<OdmCustomerCommunicationVo> communications, OdmMessageBusinessContextVo businessContext) {}

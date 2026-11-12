@@ -10,6 +10,7 @@ import org.dromara.odm.domain.OdmMessageAnalysis;
 public class OdmMessageAnalysisVo implements Serializable {
     private Long analysisId;
     private Long messageId;
+    private String requestHash;
     private String summary;
     private String extractedRequirements;
     private String suggestedRelations;

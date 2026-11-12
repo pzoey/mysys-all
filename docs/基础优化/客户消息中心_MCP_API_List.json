@@ -267,6 +267,18 @@
                     }
                   ]
                 },
+                "customerName": {
+                  "type": "string"
+                },
+                "assigneeName": {
+                  "type": "string"
+                },
+                "projectNames": {
+                  "type": "string"
+                },
+                "leadTaskNames": {
+                  "type": "string"
+                },
                 "createTime": {
                   "type": "string",
                   "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -284,13 +296,16 @@
           "total"
         ]
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getCustomerMessageDetail",
@@ -453,6 +468,18 @@
                     "type": "integer"
                   }
                 ]
+              },
+              "customerName": {
+                "type": "string"
+              },
+              "assigneeName": {
+                "type": "string"
+              },
+              "projectNames": {
+                "type": "string"
+              },
+              "leadTaskNames": {
+                "type": "string"
               },
               "createTime": {
                 "type": "string",
@@ -625,6 +652,18 @@
                     }
                   ]
                 },
+                "customerName": {
+                  "type": "string"
+                },
+                "assigneeName": {
+                  "type": "string"
+                },
+                "projectNames": {
+                  "type": "string"
+                },
+                "leadTaskNames": {
+                  "type": "string"
+                },
                 "createTime": {
                   "type": "string",
                   "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -785,6 +824,9 @@
                       "type": "integer"
                     }
                   ]
+                },
+                "requestHash": {
+                  "type": "string"
                 },
                 "summary": {
                   "type": "string"
@@ -988,6 +1030,15 @@
                     "approvalSource": {
                       "type": "string"
                     },
+                    "customerName": {
+                      "type": "string"
+                    },
+                    "contactName": {
+                      "type": "string"
+                    },
+                    "nextOwnerName": {
+                      "type": "string"
+                    },
                     "createTime": {
                       "type": "string",
                       "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -1004,16 +1055,536 @@
               "rows",
               "total"
             ]
+          },
+          "businessContext": {
+            "type": "object",
+            "properties": {
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "customerId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "customerCode": {
+                    "type": "string"
+                  },
+                  "customerName": {
+                    "type": "string"
+                  },
+                  "customerLevel": {
+                    "type": "string"
+                  },
+                  "customerStatus": {
+                    "type": "string"
+                  },
+                  "parentCustomerId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "ownerUserId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "countryId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "countryName": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "remark": {
+                    "type": "string"
+                  },
+                  "createTime": {
+                    "type": "string",
+                    "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                  }
+                }
+              },
+              "recentProjects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "projectId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "projectCode": {
+                      "type": "string"
+                    },
+                    "projectName": {
+                      "type": "string"
+                    },
+                    "projectDesc": {
+                      "type": "string"
+                    },
+                    "customerId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "customerName": {
+                      "type": "string"
+                    },
+                    "brandId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "brandName": {
+                      "type": "string"
+                    },
+                    "arUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "srUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "frUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "ownerUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "arUserName": {
+                      "type": "string"
+                    },
+                    "srUserName": {
+                      "type": "string"
+                    },
+                    "frUserName": {
+                      "type": "string"
+                    },
+                    "ownerUserName": {
+                      "type": "string"
+                    },
+                    "projectStage": {
+                      "type": "string"
+                    },
+                    "manageStatus": {
+                      "type": "string"
+                    },
+                    "projectYear": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "salesCountryId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "salesCountryName": {
+                      "type": "string"
+                    },
+                    "salesToCountry": {
+                      "type": "string"
+                    },
+                    "targetQty": {
+                      "type": "number"
+                    },
+                    "targetAmount": {
+                      "type": "number"
+                    },
+                    "planCompleteDate": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "pauseAt": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "pauseDaysAccum": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "remark": {
+                      "type": "string"
+                    },
+                    "createTime": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "hasTasks": {
+                      "type": "boolean"
+                    },
+                    "taskCount": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "completedTaskCount": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "inProgressTaskCount": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pendingAcceptFollowCount": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "overdueTaskCount": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "stageProgressPct": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "relatedTasks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "taskId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "projectId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "customerId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "brandId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "customerName": {
+                      "type": "string"
+                    },
+                    "brandName": {
+                      "type": "string"
+                    },
+                    "projectCode": {
+                      "type": "string"
+                    },
+                    "projectName": {
+                      "type": "string"
+                    },
+                    "taskCode": {
+                      "type": "string"
+                    },
+                    "taskName": {
+                      "type": "string"
+                    },
+                    "taskType": {
+                      "type": "string"
+                    },
+                    "businessStage": {
+                      "type": "string"
+                    },
+                    "manageStatus": {
+                      "type": "string"
+                    },
+                    "taskSbu": {
+                      "type": "string"
+                    },
+                    "demandDesc": {
+                      "type": "string"
+                    },
+                    "targetQty": {
+                      "type": "number"
+                    },
+                    "targetPrice": {
+                      "type": "number"
+                    },
+                    "targetAmount": {
+                      "type": "number"
+                    },
+                    "confirmPrice": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "planOrderDate": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "planStartDate": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "planEndDate": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "actualStartDate": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "actualEndDate": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "pauseAt": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "pauseDaysAccum": {
+                      "type": "integer"
+                    },
+                    "custDesignConfirm": {
+                      "type": "string"
+                    },
+                    "custSampleConfirm": {
+                      "type": "string"
+                    },
+                    "custPriceConfirm": {
+                      "type": "string"
+                    },
+                    "custDeliveryConfirm": {
+                      "type": "string"
+                    },
+                    "adjustConfig": {
+                      "type": "string"
+                    },
+                    "ownerUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "initiatorUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "acceptUserId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "remark": {
+                      "type": "string"
+                    },
+                    "createTime": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "overdueDays": {
+                      "type": "integer"
+                    },
+                    "overdueFrozen": {
+                      "type": "boolean"
+                    },
+                    "stageProgressPct": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "projectLimit": {
+                "type": "integer"
+              }
+            }
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getMessageThread",
@@ -1190,6 +1761,18 @@
                 }
               ]
             },
+            "customerName": {
+              "type": "string"
+            },
+            "assigneeName": {
+              "type": "string"
+            },
+            "projectNames": {
+              "type": "string"
+            },
+            "leadTaskNames": {
+              "type": "string"
+            },
             "createTime": {
               "type": "string",
               "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -1197,13 +1780,16 @@
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getMessageAttachments",
@@ -1298,13 +1884,16 @@
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getCustomerCommunicationHistory",
@@ -1541,6 +2130,15 @@
                 "approvalSource": {
                   "type": "string"
                 },
+                "customerName": {
+                  "type": "string"
+                },
+                "contactName": {
+                  "type": "string"
+                },
+                "nextOwnerName": {
+                  "type": "string"
+                },
                 "createTime": {
                   "type": "string",
                   "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -1558,13 +2156,16 @@
           "total"
         ]
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getBusinessCommunicationHistory",
@@ -1802,6 +2403,15 @@
                 "approvalSource": {
                   "type": "string"
                 },
+                "customerName": {
+                  "type": "string"
+                },
+                "contactName": {
+                  "type": "string"
+                },
+                "nextOwnerName": {
+                  "type": "string"
+                },
                 "createTime": {
                   "type": "string",
                   "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -1819,13 +2429,16 @@
           "total"
         ]
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "createCustomerCommunication",
@@ -2097,19 +2710,31 @@
           "approvalSource": {
             "type": "string"
           },
+          "customerName": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "nextOwnerName": {
+            "type": "string"
+          },
           "createTime": {
             "type": "string",
             "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "updateCustomerMessageStatus",
@@ -2288,19 +2913,34 @@
               }
             ]
           },
+          "customerName": {
+            "type": "string"
+          },
+          "assigneeName": {
+            "type": "string"
+          },
+          "projectNames": {
+            "type": "string"
+          },
+          "leadTaskNames": {
+            "type": "string"
+          },
           "createTime": {
             "type": "string",
             "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "linkCustomerMessage",
@@ -2448,13 +3088,16 @@
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "unlinkCustomerMessage",
@@ -2502,13 +3145,16 @@
       "outputSchema": {
         "type": "boolean"
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "saveMessageAiAnalysis",
@@ -2588,6 +3234,9 @@
               }
             ]
           },
+          "requestHash": {
+            "type": "string"
+          },
           "summary": {
             "type": "string"
           },
@@ -2642,13 +3291,16 @@
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "confirmMessageAnalysis",
@@ -2781,6 +3433,9 @@
               }
             ]
           },
+          "requestHash": {
+            "type": "string"
+          },
           "summary": {
             "type": "string"
           },
@@ -2835,13 +3490,16 @@
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getMessageProcessingInbox",
@@ -3107,6 +3765,18 @@
                     }
                   ]
                 },
+                "customerName": {
+                  "type": "string"
+                },
+                "assigneeName": {
+                  "type": "string"
+                },
+                "projectNames": {
+                  "type": "string"
+                },
+                "leadTaskNames": {
+                  "type": "string"
+                },
                 "createTime": {
                   "type": "string",
                   "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
@@ -3124,13 +3794,16 @@
           "total"
         ]
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "createLeadTaskFromMessage",
@@ -3205,13 +3878,16 @@
           }
         ]
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     },
     {
       "name": "getMessageSyncStatus",
@@ -3315,13 +3991,16 @@
           }
         }
       },
-      "errors": [
-        "UNBOUND_OR_AMBIGUOUS_DING_USER",
-        "USER_DISABLED",
-        "PERMISSION_DENIED",
-        "DATA_SCOPE_DENIED",
-        "BUSINESS_VALIDATION_FAILED"
-      ]
+      "errorContract": {
+        "transport": "Spring AI tool execution failure; business ServiceException message",
+        "categories": [
+          "员工绑定缺失或冲突",
+          "系统用户停用",
+          "功能或数据权限不足",
+          "业务校验失败"
+        ],
+        "dedicatedErrorCodes": false
+      }
     }
   ]
 }

@@ -116,23 +116,44 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
             .eq(q.getThreadId()!=null,OdmCustomerMessage::getThreadId,q.getThreadId())
             .ge(q.getStartTime()!=null,OdmCustomerMessage::getReceivedAt,q.getStartTime())
             .le(q.getEndTime()!=null,OdmCustomerMessage::getReceivedAt,q.getEndTime())
-            .orderByDesc(OdmCustomerMessage::getReceivedAt).orderByDesc(OdmCustomerMessage::getMessageId);
+            .orderByDesc(OdmCustomerMessage::getReceivedAt).orderByDesc(OdmCustomerMessage::getMessageId)
+            .select(OdmCustomerMessage::getMessageId,OdmCustomerMessage::getAccountId,OdmCustomerMessage::getThreadId,OdmCustomerMessage::getChannel,OdmCustomerMessage::getSender,OdmCustomerMessage::getSubject,OdmCustomerMessage::getReceivedAt,OdmCustomerMessage::getStatus,OdmCustomerMessage::getCustomerId,OdmCustomerMessage::getAssigneeId);
         if (q.getKeyword()!=null && !q.getKeyword().isBlank()) w.and(x -> x.like(OdmCustomerMessage::getSubject,q.getKeyword()).or().like(OdmCustomerMessage::getBodyText,q.getKeyword()).or().like(OdmCustomerMessage::getSender,q.getKeyword()));
         var p = messageMapper.scopedPage(bounded(page).build(),w);
+        fillMessageNames(p.getRecords());
         return PageResult.build(p.getRecords(),p.getTotal());
+    }
+    private void fillMessageNames(List<OdmCustomerMessageVo> rows) {
+        if(rows.isEmpty())return;
+        var customerIds=rows.stream().map(OdmCustomerMessageVo::getCustomerId).filter(Objects::nonNull).distinct().toList();
+        var userIds=rows.stream().map(OdmCustomerMessageVo::getAssigneeId).filter(Objects::nonNull).distinct().toList();
+        var customers=new HashMap<Long,String>();
+        if(!customerIds.isEmpty())for(var c:customerMapper.selectByIds(customerIds))customers.put(c.getCustomerId(),c.getCustomerName());
+        var users=userIds.isEmpty()?Map.<Long,String>of():userService.selectUserNicksByIds(userIds);
+        var links=relationMapper.selectList(Wrappers.<OdmMessageRelation>lambdaQuery().eq(OdmMessageRelation::getSourceType,"message").in(OdmMessageRelation::getSourceId,rows.stream().map(OdmCustomerMessageVo::getMessageId).toList()).eq(OdmMessageRelation::getActive,true));
+        var projectIds=links.stream().filter(x->"project".equals(x.getObjectType())).map(OdmMessageRelation::getObjectId).distinct().toList();
+        var taskIds=links.stream().filter(x->"task".equals(x.getObjectType())).map(OdmMessageRelation::getObjectId).distinct().toList();
+        var projects=new HashMap<Long,String>();var tasks=new HashMap<Long,String>();
+        if(!projectIds.isEmpty())for(var p:projectMapper.selectByIds(projectIds))projects.put(p.getProjectId(),p.getProjectName());
+        if(!taskIds.isEmpty())for(var t:taskMapper.selectByIds(taskIds))tasks.put(t.getTaskId(),t.getTaskName());
+        for(var row:rows){row.setCustomerName(customers.get(row.getCustomerId()));row.setAssigneeName(users.get(row.getAssigneeId()));
+            row.setProjectNames(links.stream().filter(x->x.getSourceId().equals(row.getMessageId())&&"project".equals(x.getObjectType())).map(x->projects.get(x.getObjectId())).filter(Objects::nonNull).distinct().collect(java.util.stream.Collectors.joining("、")));
+            row.setLeadTaskNames(links.stream().filter(x->x.getSourceId().equals(row.getMessageId())&&"task".equals(x.getObjectType())).map(x->tasks.get(x.getObjectId())).filter(Objects::nonNull).distinct().collect(java.util.stream.Collectors.joining("、")));
+        }
     }
     @Override public OdmCustomerMessageVo message(Long id) {
         require("odm:customerMessage:query");
         var rows = messageMapper.scopedList(Wrappers.<OdmCustomerMessage>lambdaQuery().eq(OdmCustomerMessage::getMessageId,id));
         if (rows.isEmpty()) throw new ServiceException("消息不存在或不在数据范围");
-        return rows.getFirst();
+        fillMessageNames(rows);return rows.getFirst();
     }
     @Override public List<OdmCustomerMessageVo> thread(Long tid, Long mid) {
         require("odm:customerMessage:query");
         Long id = mid == null ? tid : message(mid).getThreadId();
         if (id == null) throw new ServiceException("线程ID或消息ID必填");
         return messageMapper.scopedList(Wrappers.<OdmCustomerMessage>lambdaQuery().eq(OdmCustomerMessage::getThreadId,id)
-            .orderByAsc(OdmCustomerMessage::getReceivedAt).orderByAsc(OdmCustomerMessage::getMessageId));
+            .orderByAsc(OdmCustomerMessage::getReceivedAt).orderByAsc(OdmCustomerMessage::getMessageId)
+            .select(OdmCustomerMessage::getMessageId,OdmCustomerMessage::getThreadId,OdmCustomerMessage::getSender,OdmCustomerMessage::getSubject,OdmCustomerMessage::getBodyText,OdmCustomerMessage::getReceivedAt,OdmCustomerMessage::getCustomerId,OdmCustomerMessage::getStatus));
     }
     private List<OdmMessageRelationVo> relations(String source, Long id) {
         return relationMapper.selectVoList(Wrappers.<OdmMessageRelation>lambdaQuery().eq(OdmMessageRelation::getSourceType,source).eq(OdmMessageRelation::getSourceId,id).eq(OdmMessageRelation::getActive,true));
@@ -145,11 +166,34 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
             includeThread ? thread(m.getThreadId(),id) : List.of(), includeAttachments ? attachments("message",id) : List.of(),
             relations("message",id), analysisMapper.selectVoList(Wrappers.<OdmMessageAnalysis>lambdaQuery().eq(OdmMessageAnalysis::getMessageId,id).orderByDesc(OdmMessageAnalysis::getAnalysisId)),
             processingMapper.selectVoList(Wrappers.<OdmMessageProcessing>lambdaQuery().eq(OdmMessageProcessing::getMessageId,id).orderByDesc(OdmMessageProcessing::getProcessingId)),
-            LoginHelper.getLoginUser().getMenuPermission().contains("odm:communication:list") || LoginHelper.isSuperAdmin() ? communications(q,new PageQuery()) : PageResult.build(List.of(),0));
+            LoginHelper.getLoginUser().getMenuPermission().contains("odm:communication:list") || LoginHelper.isSuperAdmin() ? communications(q,new PageQuery()) : PageResult.build(List.of(),0), context(m));
     }
     @Override public void assertSourceAccess(String type, Long id, String permission) { require(permission); source(type,id); }
     @Override public void assertFileAccess(Long ossId) {
         require("odm:file:add");if (ossId==null || accessMapper.file(ossId)==0) throw new ServiceException("文件不存在或不在数据范围");
+    }
+    private boolean permitted(String permission) {
+        var user=LoginHelper.getLoginUser();return user!=null && (LoginHelper.isSuperAdmin() || user.getMenuPermission()!=null && (user.getMenuPermission().contains("*:*:*") || user.getMenuPermission().contains(permission)));
+    }
+    private OdmMessageBusinessContextVo context(OdmCustomerMessageVo message) {
+        if(message.getCustomerId()==null || !permitted("odm:customer:query"))return new OdmMessageBusinessContextVo(null,List.of(),List.of(),100);
+        var previous=org.dromara.common.mybatis.helper.DataPermissionHelper.getAccess();
+        try {
+            org.dromara.common.mybatis.helper.DataPermissionHelper.setAccess(new org.dromara.common.mybatis.core.domain.DataPermissionAccess(Set.of("odm:customer:query"),Set.of()));
+            if(accessMapper.customer(message.getCustomerId())==0)return new OdmMessageBusinessContextVo(null,List.of(),List.of(),100);
+            var customer=customerMapper.selectVoById(message.getCustomerId());
+            List<OdmProjectVo> projects=List.of();
+            if(permitted("odm:project:query")) {
+                org.dromara.common.mybatis.helper.DataPermissionHelper.setAccess(new org.dromara.common.mybatis.core.domain.DataPermissionAccess(Set.of("odm:project:query"),Set.of()));
+                projects=accessMapper.recentProjects(message.getCustomerId());
+            }
+            var tasks=new ArrayList<OdmTaskVo>();
+            if(permitted("odm:task:query")) {
+                org.dromara.common.mybatis.helper.DataPermissionHelper.setAccess(new org.dromara.common.mybatis.core.domain.DataPermissionAccess(Set.of("odm:task:query"),Set.of()));
+                for(var rel:relations("message",message.getMessageId()))if("task".equals(rel.getObjectType()) && accessMapper.task(rel.getObjectId())>0)tasks.add(taskMapper.selectVoById(rel.getObjectId()));
+            }
+            return new OdmMessageBusinessContextVo(customer,projects,tasks,100);
+        } finally {org.dromara.common.mybatis.helper.DataPermissionHelper.setAccess(previous);}
     }
     private void source(String type, Long id) {
         if ("message".equals(type)) message(id);
@@ -198,7 +242,7 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
     }
     @Override @Transactional(rollbackFor=Exception.class)
     public List<OdmMessageRelationVo> link(Long id, OdmMessageRelationBo r) {
-        require("odm:customerMessage:link");var m=message(id);lockMessage(id);
+        require("odm:customerMessage:link");var m=message(id);lockMessage(id);m=message(id);
         Long cid = r.getCustomerId()==null ? m.getCustomerId() : r.getCustomerId();
         if (m.getCustomerId()!=null && !m.getCustomerId().equals(cid)) throw new ServiceException("请先解除原客户及业务关联");
         validateRelations(r,cid);r.setCustomerId(cid);
@@ -227,9 +271,12 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
     }
     @Override @Transactional(rollbackFor=Exception.class)
     public OdmMessageAnalysisVo analysis(OdmMessageAnalysisBo r) {
-        require("odm:customerMessage:analyze");message(r.getMessageId());
+        require("odm:customerMessage:analyze");message(r.getMessageId());lockMessage(r.getMessageId());
+        String requestHash=digest(JsonUtils.toJsonString(r));
+        var existing=analysisMapper.selectList(Wrappers.<OdmMessageAnalysis>lambdaQuery().eq(OdmMessageAnalysis::getMessageId,r.getMessageId()).eq(OdmMessageAnalysis::getCreateBy,LoginHelper.getUserId()).eq(OdmMessageAnalysis::getRequestHash,requestHash));
+        if(!existing.isEmpty())return analysisMapper.selectVoById(existing.getFirst().getAnalysisId());
         if(r.getConfidence()!=null && (r.getConfidence().signum()<0 || r.getConfidence().compareTo(java.math.BigDecimal.ONE)>0)) throw new ServiceException("置信度必须在0到1之间");
-        var a=MapstructUtils.convert(r,OdmMessageAnalysis.class);a.setState("SUGGESTED");analysisMapper.insert(a);event(r.getMessageId(),"AI_ANALYSIS",a.getAnalysisId());return analysisMapper.selectVoById(a.getAnalysisId());
+        var a=MapstructUtils.convert(r,OdmMessageAnalysis.class);a.setRequestHash(requestHash);a.setState("SUGGESTED");analysisMapper.insert(a);event(r.getMessageId(),"AI_ANALYSIS",a.getAnalysisId());return analysisMapper.selectVoById(a.getAnalysisId());
     }
     @Override @Transactional(rollbackFor=Exception.class)
     public OdmMessageAnalysisVo confirm(OdmMessageConfirmationBo r) {
@@ -260,10 +307,21 @@ public class OdmMessageCenterServiceImpl implements IOdmMessageCenterService {
             message(q.getMessageId());var ids=cmMapper.selectList(Wrappers.<OdmCommunicationMessage>lambdaQuery().eq(OdmCommunicationMessage::getMessageId,q.getMessageId())).stream().map(OdmCommunicationMessage::getCommunicationId).toList();
             if(ids.isEmpty())return PageResult.build(List.of(),0);w.in(OdmCustomerCommunication::getCommunicationId,ids);
         }
-        var p=communicationMapper.scopedPage(bounded(page).build(),w);return PageResult.build(p.getRecords(),p.getTotal());
+        var p=communicationMapper.scopedPage(bounded(page).build(),w);fillCommunicationNames(p.getRecords());return PageResult.build(p.getRecords(),p.getTotal());
+    }
+    private void fillCommunicationNames(List<OdmCustomerCommunicationVo> rows) {
+        if(rows.isEmpty())return;
+        var cids=rows.stream().map(OdmCustomerCommunicationVo::getCustomerId).filter(Objects::nonNull).distinct().toList();
+        var tids=rows.stream().map(OdmCustomerCommunicationVo::getContactId).filter(Objects::nonNull).distinct().toList();
+        var uids=rows.stream().map(OdmCustomerCommunicationVo::getNextOwnerId).filter(Objects::nonNull).distinct().toList();
+        var cs=new HashMap<Long,String>();var ts=new HashMap<Long,String>();
+        if(!cids.isEmpty())for(var c:customerMapper.selectByIds(cids))cs.put(c.getCustomerId(),c.getCustomerName());
+        if(!tids.isEmpty())for(var t:contactMapper.selectByIds(tids))ts.put(t.getContactId(),t.getContactName());
+        var us=uids.isEmpty()?Map.<Long,String>of():userService.selectUserNicksByIds(uids);
+        for(var row:rows){row.setCustomerName(cs.get(row.getCustomerId()));row.setContactName(ts.get(row.getContactId()));row.setNextOwnerName(us.get(row.getNextOwnerId()));}
     }
     private OdmCustomerCommunicationVo communicationRow(Long id) {
-        require("odm:communication:query");var rows=communicationMapper.scopedList(Wrappers.<OdmCustomerCommunication>lambdaQuery().eq(OdmCustomerCommunication::getCommunicationId,id));if(rows.isEmpty())throw new ServiceException("沟通不存在或不在数据范围");return rows.getFirst();
+        require("odm:communication:query");var rows=communicationMapper.scopedList(Wrappers.<OdmCustomerCommunication>lambdaQuery().eq(OdmCustomerCommunication::getCommunicationId,id));if(rows.isEmpty())throw new ServiceException("沟通不存在或不在数据范围");fillCommunicationNames(rows);return rows.getFirst();
     }
     @Override public OdmCommunicationDetailVo communication(Long id) {
         var c=communicationRow(id);

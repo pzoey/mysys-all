@@ -20,5 +20,9 @@ public interface OdmMessageAccessMapper {
     @DataPermission({@DataColumn(key="deptName",value="create_dept"), @DataColumn(key="userName",value="create_by")})
     @Select("SELECT count(*) FROM sys_oss WHERE oss_id=#{id}")
     long file(@Param("id") Long id);
+    @DataPermission({@DataColumn(key="deptName",value="create_dept"), @DataColumn(key="userName",value="create_by")})
+    @Select("SELECT * FROM odm_project WHERE customer_id=#{id} AND del_flag='0' ORDER BY project_id DESC LIMIT 100")
+    java.util.List<org.dromara.odm.domain.vo.OdmProjectVo> recentProjects(@Param("id") Long id);
 }
+
 

@@ -25,5 +25,8 @@ public class OdmCustomerCommunicationVo implements Serializable {
     private Long nextOwnerId;
     private String approvalId;
     private String approvalSource; 
+    private String customerName;
+    private String contactName;
+    private String nextOwnerName;
     private LocalDateTime createTime;
 }

@@ -33,6 +33,7 @@ import type { BizGridColumn,GridQueryState } from '@/components/BizDataGrid/type
 import { useGridRequest } from '@/hooks/table/useGridQuery';
 import UserSelect from '@/components/UserSelect/index.vue';
 import OdmMessageRelationsForm from './OdmMessageRelationsForm.vue';
+import { optionOdmCustomer } from '@/api/odm/customer';
 import { listCommunications,addCommunication,listContacts } from '@/api/odm/messageCenter';
 import type { Id,CustomerCommunication,CustomerContact,CommunicationForm,Relation,Query } from '@/api/odm/messageCenter/types';
 import { checkPermi } from '@/utils/permission';
@@ -43,14 +44,17 @@ const dateRange=ref<string[]>([]),contacts=ref<CustomerContact[]>([]),relation=r
 const dialog=ref(false),saving=ref(false),uploadIds=ref(''),participantNames=ref(''),nextName=ref(''),pickMode=ref('participants');
 const types=[{label:'邮件',value:'EMAIL'},{label:'钉钉',value:'DINGTALK'},{label:'电话',value:'PHONE'},{label:'会议',value:'MEETING'},{label:'其他',value:'OTHER'}];
 const form=ref<CommunicationForm>({requestKey:'',communicationType:'EMAIL',direction:'INBOUND',occurredAt:'',subject:'',content:''});
-const columns:BizGridColumn[]=[{field:'occurredAt',title:'沟通时间',minWidth:170},{field:'communicationCode',title:'编号',minWidth:180},{field:'communicationType',title:'方式',width:110,filterable:true,filterType:'enum',multiple:false,options:types},{field:'direction',title:'方向',width:110},{field:'subject',title:'主题',minWidth:240},{field:'customerId',title:'客户',width:150},{field:'contactId',title:'联系人',width:150},{field:'nextPlan',title:'下一步',minWidth:180}];
+const customerOptions=ref<{label:string;value:Id}[]>([]),contactOptions=ref<{label:string;value:Id}[]>([]);
+const columns=computed<BizGridColumn[]>(()=>[{field:'occurredAt',title:'沟通时间',minWidth:170},{field:'communicationCode',title:'编号',minWidth:180},{field:'communicationType',title:'方式',width:110,filterable:true,filterType:'enum',multiple:false,options:types},{field:'direction',title:'方向',width:110},{field:'subject',title:'主题',minWidth:240},{field:'customerName',filterField:'customerId',title:'客户',width:150,filterable:!props.customerId,filterType:'enum',multiple:false,options:customerOptions.value},{field:'contactName',filterField:'contactId',title:'联系人',width:150,filterable:true,filterType:'enum',multiple:false,options:contactOptions.value},{field:'nextPlan',title:'下一步',minWidth:180}]);
 const {rows,total,loading,load}=useGridRequest<CustomerCommunication>(async state=>{
  if(!checkPermi(['odm:communication:list']))return {rows:[],total:0};
  const q:Query={pageNum:state.pageNum,pageSize:state.pageSize,keyword:state.keyword,customerId:props.customerId,objectType:props.objectType,objectId:props.objectId,messageId:props.messageId,startTime:dateRange.value?.[0],endTime:dateRange.value?.[1]};
- for(const f of state.filters)if(f.field==='communicationType'&&f.operator==='eq')q.channel=String(f.value);
+ for(const f of state.filters){if(f.field==='communicationType'&&f.operator==='eq')q.channel=String(f.value);if(['customerId','contactId'].includes(f.field)&&f.operator==='eq')Object.assign(q,{[f.field]:f.value});}
+ if(q.customerId&&checkPermi(['odm:contact:list']))contactOptions.value=((await listContacts(q.customerId)).data||[]).map(c=>({label:c.contactName||String(c.contactId),value:c.contactId}));else contactOptions.value=[];
  const r=await listCommunications(q);return {rows:r.data?.rows||[],total:r.data?.total||0};
 });
 const loadList=(s:GridQueryState)=>load(s);
+onMounted(async()=>{if(checkPermi(['odm:customer:list']))customerOptions.value=((await optionOdmCustomer()).data||[]).map(c=>({label:c.customerName,value:c.customerId}));});
 watch(()=>[props.customerId,props.objectType,props.objectId,props.messageId],()=>gridRef.value?.refresh());
 watch(()=>relation.value.customerId,async id=>{form.value.contactId=undefined;contacts.value=[];if(id&&checkPermi(['odm:contact:list']))contacts.value=(await listContacts(id)).data||[];});
 const openAdd=()=>{
