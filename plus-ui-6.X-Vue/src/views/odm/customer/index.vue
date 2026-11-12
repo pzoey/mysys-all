@@ -16,7 +16,7 @@
       :data="dataList"
       :loading="loading"
       :total="total"
-      action-width="220"
+      action-width="280"
       @query="loadList"
       @selection-change="onSel"
     >
@@ -24,6 +24,7 @@
         <el-tag :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '正常' : '停用' }}</el-tag>
       </template>
       <template #actions="{ row }">
+        <el-button v-hasPermi="['odm:customer:query']" link type="primary" @click="router.push('/odm/customer-detail/'+row.customerId)">详情</el-button>
         <el-button v-hasPermi="[odmPerm.brandList]" link type="primary" @click="goBrands(row)">品牌</el-button>
         <el-button v-hasPermi="[odmPerm.projectList]" link type="primary" @click="goProjects(row)">项目</el-button>
         <el-button v-hasPermi="['odm:customer:edit']" link type="primary" icon="Edit" @click="handleUpdate(row)" />
@@ -161,3 +162,4 @@ onMounted(async () => {
 .odm-grid-page__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .odm-grid-page__title { margin: 0; font-size: 18px; font-weight: 600; }
 </style>
+

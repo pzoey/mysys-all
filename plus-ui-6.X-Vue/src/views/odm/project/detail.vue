@@ -116,6 +116,9 @@
             </el-descriptions-item>
           </el-descriptions>
         </el-tab-pane>
+        <el-tab-pane v-if="checkPermi(['odm:communication:list'])" label="消息沟通" name="communications">
+          <OdmCommunicationPanel v-if="activeTab==='communications' && form.projectId" :customer-id="form.customerId" object-type="project" :object-id="form.projectId" />
+        </el-tab-pane>
       </el-tabs>
     </el-card>
     <UserSelect ref="userSelectRef" :multiple="false" :data="form[pickingRole]" @confirm-call-back="onRolePicked" />
@@ -131,6 +134,8 @@ import type { OdmCountryVO } from '@/api/odm/country/types';
 import { optionOdmCustomer } from '@/api/odm/customer';
 import type { OdmCustomerVO } from '@/api/odm/customer/types';
 import { getOdmProject, updateOdmProject } from '@/api/odm/project';
+import { checkPermi } from '@/utils/permission';
+import OdmCommunicationPanel from '@/views/odm/components/OdmCommunicationPanel.vue';
 import OdmFilePanel from '@/views/odm/components/OdmFilePanel.vue';
 import type { OdmProjectVO } from '@/api/odm/project/types';
 import { listOdmTask } from '@/api/odm/task';
@@ -248,3 +253,4 @@ watch(() => route.params.projectId, id => {
   loadDetail();
 });
 </script>
+

@@ -16,6 +16,8 @@
     </description>
 
     <dependencies>
+        <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-common-mcp</artifactId></dependency>
+        <dependency><groupId>org.dromara</groupId><artifactId>ruoyi-common-mail</artifactId></dependency>
         <dependency>
             <groupId>org.dromara</groupId>
             <artifactId>ruoyi-common-core</artifactId>
@@ -62,3 +64,4 @@
         </dependency>
     </dependencies>
 </project>
+

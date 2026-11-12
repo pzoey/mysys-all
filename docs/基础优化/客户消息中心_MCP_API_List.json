@@ -1,0 +1,3327 @@
+{
+  "requirement": "D19",
+  "transport": "existing /mcp, X-API-Key",
+  "identityTrust": "API Key authenticates trusted application; dingUserId is asserted by that application, not independently verified by this service",
+  "tools": [
+    {
+      "name": "searchCustomerMessages",
+      "description": "按条件查询有权限的客户消息，分页最多200条；不返回任意数据库数据",
+      "permission": "odm:customerMessage:list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "contactId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channel": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "assigneeId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "startTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "endTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "objectType": {
+                "type": "string"
+              },
+              "objectId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "threadId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channelAccountId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "pageNum": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "default": 20
+              }
+            }
+          }
+        },
+        "required": [
+          "dingUserId",
+          "query",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "accountId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "threadId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "externalId": {
+                  "type": "string"
+                },
+                "rfcMessageId": {
+                  "type": "string"
+                },
+                "inReplyTo": {
+                  "type": "string"
+                },
+                "referencesText": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "sender": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "bodyText": {
+                  "type": "string"
+                },
+                "bodyHtml": {
+                  "type": "string"
+                },
+                "rawOssId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "receivedAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "assigneeId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "rawContent": {
+                  "type": "string"
+                },
+                "contentHash": {
+                  "type": "string"
+                },
+                "originTaskId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows",
+          "total"
+        ]
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getCustomerMessageDetail",
+      "description": "读取原始客户消息，保留完整原文，可附线程与附件；返回AI建议和审批确认分别存储的数据",
+      "permission": "odm:customerMessage:query",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "includeThread": {
+            "type": "boolean"
+          },
+          "includeAttachments": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dingUserId",
+          "messageId",
+          "includeThread",
+          "includeAttachments"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "object",
+            "properties": {
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "accountId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "threadId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "externalId": {
+                "type": "string"
+              },
+              "rfcMessageId": {
+                "type": "string"
+              },
+              "inReplyTo": {
+                "type": "string"
+              },
+              "referencesText": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "sender": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "bodyText": {
+                "type": "string"
+              },
+              "bodyHtml": {
+                "type": "string"
+              },
+              "rawOssId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "receivedAt": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "status": {
+                "type": "string"
+              },
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "assigneeId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "rawContent": {
+                "type": "string"
+              },
+              "contentHash": {
+                "type": "string"
+              },
+              "originTaskId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "createTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              }
+            }
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "participantRole": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "thread": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "accountId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "threadId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "externalId": {
+                  "type": "string"
+                },
+                "rfcMessageId": {
+                  "type": "string"
+                },
+                "inReplyTo": {
+                  "type": "string"
+                },
+                "referencesText": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "sender": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "bodyText": {
+                  "type": "string"
+                },
+                "bodyHtml": {
+                  "type": "string"
+                },
+                "rawOssId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "receivedAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "assigneeId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "rawContent": {
+                  "type": "string"
+                },
+                "contentHash": {
+                  "type": "string"
+                },
+                "originTaskId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attachmentId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "ossId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "contentType": {
+                  "type": "string"
+                },
+                "fileSize": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "contentId": {
+                  "type": "string"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relationId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "sourceType": {
+                  "type": "string"
+                },
+                "sourceId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "objectType": {
+                  "type": "string"
+                },
+                "objectId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "analysisId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "analyses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "analysisId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "extractedRequirements": {
+                  "type": "string"
+                },
+                "suggestedRelations": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "approvalSource": {
+                  "type": "string"
+                },
+                "approvalId": {
+                  "type": "string"
+                },
+                "approvalHash": {
+                  "type": "string"
+                },
+                "confirmedSummary": {
+                  "type": "string"
+                },
+                "confirmedRequirements": {
+                  "type": "string"
+                },
+                "confirmedBy": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "confirmedDingUserId": {
+                  "type": "string"
+                },
+                "confirmedAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "processing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "processingId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "operatorId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "dingUserId": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "communications": {
+            "type": "object",
+            "properties": {
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "communicationId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "communicationCode": {
+                      "type": "string"
+                    },
+                    "requestKey": {
+                      "type": "string"
+                    },
+                    "requestHash": {
+                      "type": "string"
+                    },
+                    "customerId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "contactId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "communicationType": {
+                      "type": "string"
+                    },
+                    "direction": {
+                      "type": "string"
+                    },
+                    "occurredAt": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "participantUserIds": {
+                      "type": "string"
+                    },
+                    "nextPlan": {
+                      "type": "string"
+                    },
+                    "nextAt": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    },
+                    "nextOwnerId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "approvalId": {
+                      "type": "string"
+                    },
+                    "approvalSource": {
+                      "type": "string"
+                    },
+                    "createTime": {
+                      "type": "string",
+                      "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                    }
+                  }
+                }
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "rows",
+              "total"
+            ]
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getMessageThread",
+      "description": "按线程ID或消息ID读取当前员工有权查看的消息，按接收时间、ID升序",
+      "permission": "odm:customerMessage:query",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "threadId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dingUserId"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "threadId"
+            ]
+          },
+          {
+            "required": [
+              "messageId"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "messageId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "accountId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "threadId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "externalId": {
+              "type": "string"
+            },
+            "rfcMessageId": {
+              "type": "string"
+            },
+            "inReplyTo": {
+              "type": "string"
+            },
+            "referencesText": {
+              "type": "string"
+            },
+            "channel": {
+              "type": "string"
+            },
+            "sender": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "bodyText": {
+              "type": "string"
+            },
+            "bodyHtml": {
+              "type": "string"
+            },
+            "rawOssId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "receivedAt": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            },
+            "status": {
+              "type": "string"
+            },
+            "customerId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "assigneeId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "rawContent": {
+              "type": "string"
+            },
+            "contentHash": {
+              "type": "string"
+            },
+            "originTaskId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "createTime": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            }
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getMessageAttachments",
+      "description": "读取消息附件和文件中心预览信息；必须具备消息和文件读取权限",
+      "permission": "odm:customerMessage:query",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "attachmentId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "messageId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "ossId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "contentType": {
+              "type": "string"
+            },
+            "fileSize": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "contentId": {
+              "type": "string"
+            },
+            "createTime": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            }
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getCustomerCommunicationHistory",
+      "description": "查询指定客户历史沟通，支持联系人和起止时间；query.customerId必填",
+      "permission": "odm:communication:list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "contactId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channel": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "assigneeId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "startTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "endTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "objectType": {
+                "type": "string"
+              },
+              "objectId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "threadId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channelAccountId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "customerId"
+            ]
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "pageNum": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "default": 20
+              }
+            }
+          }
+        },
+        "required": [
+          "dingUserId",
+          "query",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "communicationId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "communicationCode": {
+                  "type": "string"
+                },
+                "requestKey": {
+                  "type": "string"
+                },
+                "requestHash": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "contactId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "communicationType": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "participantUserIds": {
+                  "type": "string"
+                },
+                "nextPlan": {
+                  "type": "string"
+                },
+                "nextAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "nextOwnerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "approvalId": {
+                  "type": "string"
+                },
+                "approvalSource": {
+                  "type": "string"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows",
+          "total"
+        ]
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getBusinessCommunicationHistory",
+      "description": "查询指定业务对象沟通，query.objectType为customer/brand/project/task且objectId必填",
+      "permission": "odm:communication:list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "contactId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channel": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "assigneeId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "startTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "endTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "objectType": {
+                "type": "string"
+              },
+              "objectId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "threadId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channelAccountId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "objectType",
+              "objectId"
+            ]
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "pageNum": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "default": 20
+              }
+            }
+          }
+        },
+        "required": [
+          "dingUserId",
+          "query",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "communicationId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "communicationCode": {
+                  "type": "string"
+                },
+                "requestKey": {
+                  "type": "string"
+                },
+                "requestHash": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "contactId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "communicationType": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "participantUserIds": {
+                  "type": "string"
+                },
+                "nextPlan": {
+                  "type": "string"
+                },
+                "nextAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "nextOwnerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "approvalId": {
+                  "type": "string"
+                },
+                "approvalSource": {
+                  "type": "string"
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows",
+          "total"
+        ]
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "createCustomerCommunication",
+      "description": "归档客户沟通；不发送消息。requestKey是员工范围内幂等键，messageIds支持多条原始消息；审批后结果携带approvalSource和approvalId",
+      "permission": "odm:communication:add",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "requestKey": {
+                "type": "string"
+              },
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "contactId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "communicationType": {
+                "type": "string"
+              },
+              "direction": {
+                "type": "string"
+              },
+              "occurredAt": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "participantUserIds": {
+                "type": "string"
+              },
+              "nextPlan": {
+                "type": "string"
+              },
+              "nextAt": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "nextOwnerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "approvalId": {
+                "type": "string"
+              },
+              "approvalSource": {
+                "type": "string"
+              },
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                }
+              },
+              "relatedObjects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "customerId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "brandId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "projectId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "leadTaskId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "requestKey",
+              "customerId",
+              "communicationType",
+              "direction",
+              "occurredAt",
+              "subject",
+              "content"
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "communicationId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "communicationCode": {
+            "type": "string"
+          },
+          "requestKey": {
+            "type": "string"
+          },
+          "requestHash": {
+            "type": "string"
+          },
+          "customerId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "contactId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "communicationType": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "participantUserIds": {
+            "type": "string"
+          },
+          "nextPlan": {
+            "type": "string"
+          },
+          "nextAt": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          },
+          "nextOwnerId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "approvalId": {
+            "type": "string"
+          },
+          "approvalSource": {
+            "type": "string"
+          },
+          "createTime": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "updateCustomerMessageStatus",
+      "description": "维护消息处理状态NEW/PROCESSING/DONE/IGNORED，可分配处理人，保存审计",
+      "permission": "odm:customerMessage:edit",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "operatorComment": {
+                "type": "string"
+              },
+              "assigneeId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "messageId",
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "accountId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "threadId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "rfcMessageId": {
+            "type": "string"
+          },
+          "inReplyTo": {
+            "type": "string"
+          },
+          "referencesText": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "bodyText": {
+            "type": "string"
+          },
+          "bodyHtml": {
+            "type": "string"
+          },
+          "rawOssId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          },
+          "status": {
+            "type": "string"
+          },
+          "customerId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "assigneeId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "rawContent": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "originTaskId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "createTime": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "linkCustomerMessage",
+      "description": "将消息正式关联至同一客户的品牌、项目、线索任务；不得把未经审批的AI建议作为事实",
+      "permission": "odm:customerMessage:link",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "brandId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "projectId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "leadTaskId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "dingUserId",
+          "messageId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "relationId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "sourceType": {
+              "type": "string"
+            },
+            "sourceId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "objectType": {
+              "type": "string"
+            },
+            "objectId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "analysisId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "createTime": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            }
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "unlinkCustomerMessage",
+      "description": "解除指定消息关联，保留历史；解除客户前必须先解除业务关联，已有沟通时禁止解除客户",
+      "permission": "odm:customerMessage:link",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "relationId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "messageId",
+          "relationId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "boolean"
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "saveMessageAiAnalysis",
+      "description": "保存AI原始分析和建议，不修改正式客户、项目或任务事实；confidence为0到1",
+      "permission": "odm:customerMessage:analyze",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "extractedRequirements": {
+                "type": "string"
+              },
+              "suggestedRelations": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "messageId"
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "extractedRequirements": {
+            "type": "string"
+          },
+          "suggestedRelations": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string"
+          },
+          "approvalSource": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string"
+          },
+          "approvalHash": {
+            "type": "string"
+          },
+          "confirmedSummary": {
+            "type": "string"
+          },
+          "confirmedRequirements": {
+            "type": "string"
+          },
+          "confirmedBy": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "confirmedDingUserId": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          },
+          "createTime": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "confirmMessageAnalysis",
+      "description": "归档外部审批已通过的分析结果。必须传审批来源、编号及APPROVED，钉钉员工ID映射为审计人员；同一审批仅允许相同内容重试，不再发起审批",
+      "permission": "odm:customerMessage:confirm",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "analysisId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "approvalSource": {
+                "type": "string"
+              },
+              "approvalId": {
+                "type": "string"
+              },
+              "approvalResult": {
+                "const": "APPROVED"
+              },
+              "confirmedSummary": {
+                "type": "string"
+              },
+              "confirmedRequirements": {
+                "type": "string"
+              },
+              "confirmedRelations": {
+                "type": "object",
+                "properties": {
+                  "customerId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "brandId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "projectId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "leadTaskId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "analysisId",
+              "approvalSource",
+              "approvalId",
+              "approvalResult"
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "messageId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "extractedRequirements": {
+            "type": "string"
+          },
+          "suggestedRelations": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string"
+          },
+          "approvalSource": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string"
+          },
+          "approvalHash": {
+            "type": "string"
+          },
+          "confirmedSummary": {
+            "type": "string"
+          },
+          "confirmedRequirements": {
+            "type": "string"
+          },
+          "confirmedBy": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "confirmedDingUserId": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          },
+          "createTime": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getMessageProcessingInbox",
+      "description": "查询当前员工待处理消息；assigneeId默认当前系统用户，可按状态、渠道过滤",
+      "permission": "odm:customerMessage:list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "customerId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "contactId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channel": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "assigneeId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "startTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "endTime": {
+                "type": "string",
+                "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+              },
+              "objectType": {
+                "type": "string"
+              },
+              "objectId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "threadId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "channelAccountId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "pageNum": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "default": 20
+              }
+            }
+          }
+        },
+        "required": [
+          "dingUserId",
+          "query",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "accountId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "threadId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "externalId": {
+                  "type": "string"
+                },
+                "rfcMessageId": {
+                  "type": "string"
+                },
+                "inReplyTo": {
+                  "type": "string"
+                },
+                "referencesText": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "sender": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "bodyText": {
+                  "type": "string"
+                },
+                "bodyHtml": {
+                  "type": "string"
+                },
+                "rawOssId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "receivedAt": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "assigneeId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "rawContent": {
+                  "type": "string"
+                },
+                "contentHash": {
+                  "type": "string"
+                },
+                "originTaskId": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+$"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "createTime": {
+                  "type": "string",
+                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows",
+          "total"
+        ]
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "createLeadTaskFromMessage",
+      "description": "从已关联客户的消息在现有项目创建线索任务；调用既有业务Service，要求项目AR身份；一条原始消息只创建一条任务，重复返回原任务ID",
+      "permission": "odm:task:add",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "messageId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "projectId": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "productName": {
+                "type": "string"
+              },
+              "businessType": {
+                "type": "string"
+              },
+              "requirements": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "messageId",
+              "projectId",
+              "productName",
+              "businessType"
+            ]
+          }
+        },
+        "required": [
+          "dingUserId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    },
+    {
+      "name": "getMessageSyncStatus",
+      "description": "读取指定有权限渠道账户最近最多200条同步日志及失败摘要，不连接或测试生产邮箱",
+      "permission": "odm:messageAccount:list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dingUserId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "可信钉钉流程注入的userid，不是unionId或系统userId"
+          },
+          "channelAccountId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          },
+          "endTime": {
+            "type": "string",
+            "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+          }
+        },
+        "required": [
+          "dingUserId",
+          "channelAccountId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "syncId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "accountId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "startedAt": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            },
+            "finishedAt": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            },
+            "syncStatus": {
+              "type": "string"
+            },
+            "receivedCount": {
+              "type": "integer"
+            },
+            "duplicateCount": {
+              "type": "integer"
+            },
+            "failedCount": {
+              "type": "integer"
+            },
+            "cursorBefore": {
+              "type": "string"
+            },
+            "cursorAfter": {
+              "type": "string"
+            },
+            "errorCode": {
+              "type": "string"
+            },
+            "createTime": {
+              "type": "string",
+              "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+            }
+          }
+        }
+      },
+      "errors": [
+        "UNBOUND_OR_AMBIGUOUS_DING_USER",
+        "USER_DISABLED",
+        "PERMISSION_DENIED",
+        "DATA_SCOPE_DENIED",
+        "BUSINESS_VALIDATION_FAILED"
+      ]
+    }
+  ]
+}

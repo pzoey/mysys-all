@@ -34,6 +34,24 @@ import org.dromara.system.api.model.LoginUser;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class LoginHelper {
 
+    private static final ThreadLocal<LoginUser> SERVICE_USER = new ThreadLocal<>();
+
+    /**
+     * 在服务端已解析的身份范围内执行业务；不签发令牌，不向客户端开放。
+     * 调用者须先认证可信应用并解析系统绑定，finally 恢复上下文。
+     */
+    public static <T> T withServiceUser(LoginUser user, java.util.function.Supplier<T> action) {
+        java.util.Objects.requireNonNull(user, "服务身份不能为空");
+        LoginUser previous = SERVICE_USER.get();
+        SERVICE_USER.set(user);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) SERVICE_USER.remove(); else SERVICE_USER.set(previous);
+        }
+    }
+
+
     public static final String LOGIN_USER_KEY = "loginUser";
     public static final String USER_KEY = "userId";
     public static final String USER_NAME_KEY = "userName";
@@ -99,7 +117,9 @@ public class LoginHelper {
      *
      * @return 登录用户
      */
+    @SuppressWarnings("unchecked")
     public static <T extends LoginUser> T getLoginUser() {
+        if (SERVICE_USER.get() != null) return (T) SERVICE_USER.get();
         try {
             return getLoginUser(StpUtil.getTokenSession());
         } catch (NotLoginException e) {
@@ -201,6 +221,17 @@ public class LoginHelper {
      * @return 对应的扩展数据
      */
     private static Object getExtra(String key) {
+        LoginUser scoped = SERVICE_USER.get();
+        if (scoped != null) {
+            return switch (key) {
+                case USER_KEY -> scoped.getUserId();
+                case USER_NAME_KEY -> scoped.getUsername();
+                case DEPT_KEY -> scoped.getDeptId();
+                case DEPT_NAME_KEY -> scoped.getDeptName();
+                case DEPT_CATEGORY_KEY -> scoped.getDeptCategory();
+                default -> null;
+            };
+        }
         try {
             return StpUtil.getExtra(key);
         } catch (Exception e) {
@@ -247,3 +278,4 @@ public class LoginHelper {
     }
 
 }
+

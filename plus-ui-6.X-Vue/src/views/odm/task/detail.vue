@@ -138,6 +138,9 @@
             <el-descriptions-item label="跳转"><el-button v-hasPermi="[odmPerm.projectQuery]" link type="primary" @click="router.push(odmNav.projectDetail(form.projectId))">打开项目详情</el-button></el-descriptions-item>
           </el-descriptions>
         </el-tab-pane>
+        <el-tab-pane v-if="checkPermi(['odm:communication:list'])" label="消息沟通" name="communications">
+          <OdmCommunicationPanel v-if="activeTab==='communications' && form.taskId" :customer-id="form.customerId" object-type="task" :object-id="form.taskId" />
+        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -171,6 +174,8 @@ import type { OdmSalesProductVO } from '@/api/odm/salesProduct/types';
 import { listOdmOrderDemandByTask } from '@/api/odm/orderDemand';
 import type { OdmOrderDemandVO } from '@/api/odm/orderDemand/types';
 import OdmPartyPanel from '@/views/odm/components/OdmPartyPanel.vue';
+import { checkPermi } from '@/utils/permission';
+import OdmCommunicationPanel from '@/views/odm/components/OdmCommunicationPanel.vue';
 import OdmFilePanel from '@/views/odm/components/OdmFilePanel.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sbu } = toRefs<any>(useDict('sbu'));
@@ -274,3 +279,4 @@ watch(() => route.params.taskId, id => {
   loadDetail();
 });
 </script>
+
