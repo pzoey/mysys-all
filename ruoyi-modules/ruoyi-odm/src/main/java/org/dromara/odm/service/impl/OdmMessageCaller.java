@@ -12,18 +12,16 @@ public final class OdmMessageCaller {
     public static String dingUserId() { return DING_USER.get(); }
     public static <T> T call(LoginUser user,String dingUserId,String permission,Supplier<T> action) {
         String previous = DING_USER.get();
-        Map<String,Object> old = new HashMap<>(DataPermissionHelper.getContext());
         DING_USER.set(dingUserId);
         try {
-            DataPermissionHelper.getContext().clear();
-            DataPermissionHelper.setVariable("user",user);
-            DataPermissionHelper.setAccess(new DataPermissionAccess(Set.of(permission),Set.of()));
-            return LoginHelper.withServiceUser(user, () -> {
-                OdmMessageCenterServiceImpl.require(permission);
-                return action.get();
+            return DataPermissionHelper.withServiceContext(Map.of("user",user), () -> {
+                DataPermissionHelper.setAccess(new DataPermissionAccess(Set.of(permission),Set.of()));
+                return LoginHelper.withServiceUser(user, () -> {
+                    OdmMessageCenterServiceImpl.require(permission);
+                    return action.get();
+                });
             });
         } finally {
-            DataPermissionHelper.getContext().clear();DataPermissionHelper.getContext().putAll(old);
             if(previous==null)DING_USER.remove();else DING_USER.set(previous);
         }
     }

@@ -37,6 +37,22 @@ public class DataPermissionHelper {
      */
     private static final ThreadLocal<DataPermission> PERMISSION_CACHE = new ThreadLocal<>();
 
+    private static final ThreadLocal<Map<String, Object>> SERVICE_CONTEXT = new ThreadLocal<>();
+
+    /**
+     * 供已认证的服务端调用建立独立数据范围上下文，支持MCP工作线程和调度任务。
+     * 不依赖Servlet请求，异常或嵌套调用后均恢复原作用域。
+     */
+    public static <T> T withServiceContext(Map<String, Object> context, Supplier<T> action) {
+        Map<String, Object> previous = SERVICE_CONTEXT.get();
+        SERVICE_CONTEXT.set(new HashMap<>(context));
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) SERVICE_CONTEXT.remove(); else SERVICE_CONTEXT.set(previous);
+        }
+    }
+
     /**
      * 获取当前执行mapper权限注解
      *
@@ -110,6 +126,8 @@ public class DataPermissionHelper {
      * @throws NullPointerException 如果数据权限上下文类型异常，则抛出NullPointerException
      */
     public static Map<String, Object> getContext() {
+        Map<String, Object> scoped = SERVICE_CONTEXT.get();
+        if (scoped != null) return scoped;
         SaStorage saStorage = SaHolder.getStorage();
         Object attribute = saStorage.get(DATA_PERMISSION_KEY);
         if (ObjectUtil.isNull(attribute)) {
@@ -152,3 +170,4 @@ public class DataPermissionHelper {
     }
 
 }
+
