@@ -2706,7 +2706,7 @@
                               "anyOf": [
                                 {
                                   "type": "string",
-                                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                                  "description": "yyyy-MM-dd"
                                 },
                                 {
                                   "type": "null"
@@ -3126,7 +3126,7 @@
                               "anyOf": [
                                 {
                                   "type": "string",
-                                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                                  "description": "yyyy-MM-dd"
                                 },
                                 {
                                   "type": "null"
@@ -3137,7 +3137,7 @@
                               "anyOf": [
                                 {
                                   "type": "string",
-                                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                                  "description": "yyyy-MM-dd"
                                 },
                                 {
                                   "type": "null"
@@ -3148,7 +3148,7 @@
                               "anyOf": [
                                 {
                                   "type": "string",
-                                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                                  "description": "yyyy-MM-dd"
                                 },
                                 {
                                   "type": "null"
@@ -3159,7 +3159,7 @@
                               "anyOf": [
                                 {
                                   "type": "string",
-                                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                                  "description": "yyyy-MM-dd"
                                 },
                                 {
                                   "type": "null"
@@ -3170,7 +3170,7 @@
                               "anyOf": [
                                 {
                                   "type": "string",
-                                  "description": "Asia/Shanghai，yyyy-MM-dd HH:mm:ss"
+                                  "description": "yyyy-MM-dd"
                                 },
                                 {
                                   "type": "null"

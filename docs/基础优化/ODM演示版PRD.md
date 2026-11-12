@@ -453,18 +453,18 @@ P0：阻断完整链路或可能损失数据；P1：明显错误、越过既有�
 | 需求描述 | 2026-11-12 用户明确授权：在 ODM 中建设客户消息与消息沟通，保存外部消息原文、线程、参与人和附件，关联客户、品牌、项目、线索任务，为 AR Agent 提供真实业务 MCP 工具。 |
 | 业务规则 | 客户消息是外部原始信息入口，消息沟通是交互记录，项目和线索任务承载业务；单条消息至多一个客户，可关联多个业务对象；沟通可关联多条消息；外部消息按账户及外部 ID 幂等；原文与 AI 摘要分离，AI 建议不自动成为正式事实；人工确认记录真实登录身份，不信任请求 operatorId；沿用现有用户、角色、数据权限、OSS/ODM 文件关联、通知及 Workflow；禁止 AI 自动对外发信，不开展生产部署、真实邮箱接入、SR/FR 工作流、Agent 调度、RAG、通用消息中台或规则引擎。必要新表及字段由本次任务明确授权，使用独立增量 SQL，不执行迁移。 |
 | 验收标准 | 数据模型、字段/索引/关联/约束说明齐全；原文、线程、参与人、附件可保存查询；支持消息搜索、关联、去重、处理状态及审计；沟通历史按客户及业务对象分页；支持 AI 分析保存、人工修正确认及转业务跟进；实现邮件账户、适配、同步游标/日志/失败重试基础能力；提供用户要求的 15 项 MCP 业务方法及输入/返回 Schema，执行身份、功能和行级权限及业务校验；客户、项目、任务页面可查沟通；文档、PRD、基本编译验证及独立 PR 完整，目标 6.X，待验收，不自行合并。未接真实邮箱不声称同步成功。 |
-| 当前状态 | 进行中 |
-| 实现说明 | 2026-11-12 用户澄清：直接在现有分支继续；MCP传钉钉员工ID，复用业务系统记录；AI结果由外部审批流程确认后通过MCP写入，系统承担记录和沉淀；需要客户联系人表。已按此更新实现：12张物理表、共享Service、15项真实MCP工具、IMAPS接收/游标/日志/任务、联系人与沟通页面及客户/项目/任务详情集成。员工映射复用sys_social.access_code，不另建员工绑定；审批来源/编号及确认内容单独归档，不重复发起审批。原始邮件不可编辑，HTML按文本显示。数据库及菜单脚本仅编写，尚未执行。<br>前序检查历史保留： 2026-11-12：创建独立分支 codex/odm-customer-message-center；已读取根 AGENTS、PRD、开发规范及编码规范入口，检查仓库目录、现有 MCP API Key Filter、MCP 模拟工具、客户实体与客户列表。发现：现有 MCP 只验证应用 API Key，演示 callerUserId 明确未经身份验证；客户无独立详情页；ODM 客户实体无 email/contactId，仓库目录未发现联系人模块。关键待明确：真实 MCP 调用身份采用受限服务账号还是员工身份；人工确认是否限定 Web 登录人员；contactId 是否本期新增轻量客户联系人。页面方案：列表复制现有 ODM Grid 页面；消息/沟通详情复制项目详情卡片/Tab；文件复用 OdmFilePanel/现有 OSS；客户入口在现有列表增量集成或按确认增加详情。命令行 git ls-remote 因缺少 GitHub 凭据失败，GitHub 连接可读取及写入；尚未具备本地编译条件。业务代码尚未实施，待关键模型澄清。 |
+| 当前状态 | 待验收 |
+| 实现说明 | 2026-11-12：完成全部本次开发范围，PR #15进入待验收；修复附件元数据与展示VO同名的编译错误，新增无Servlet数据权限作用域及测试，账户按负责人/部门应用既有角色数据范围。消息详情提供受权限约束的客户、历史项目和关联任务上下文；列表不装载原文大字段。<br> 2026-11-12 用户澄清：直接在现有分支继续；MCP传钉钉员工ID，复用业务系统记录；AI结果由外部审批流程确认后通过MCP写入，系统承担记录和沉淀；需要客户联系人表。已按此更新实现：12张物理表、共享Service、15项真实MCP工具、IMAPS接收/游标/日志/任务、联系人与沟通页面及客户/项目/任务详情集成。员工映射复用sys_social.access_code，不另建员工绑定；审批来源/编号及确认内容单独归档，不重复发起审批。原始邮件不可编辑，HTML按文本显示。数据库及菜单脚本仅编写，尚未执行。<br>前序检查历史保留： 2026-11-12：创建独立分支 codex/odm-customer-message-center；已读取根 AGENTS、PRD、开发规范及编码规范入口，检查仓库目录、现有 MCP API Key Filter、MCP 模拟工具、客户实体与客户列表。发现：现有 MCP 只验证应用 API Key，演示 callerUserId 明确未经身份验证；客户无独立详情页；ODM 客户实体无 email/contactId，仓库目录未发现联系人模块。关键待明确：真实 MCP 调用身份采用受限服务账号还是员工身份；人工确认是否限定 Web 登录人员；contactId 是否本期新增轻量客户联系人。页面方案：列表复制现有 ODM Grid 页面；消息/沟通详情复制项目详情卡片/Tab；文件复用 OdmFilePanel/现有 OSS；客户入口在现有列表增量集成或按确认增加详情。命令行 git ls-remote 因缺少 GitHub 凭据失败，GitHub 连接可读取及写入；尚未具备本地编译条件。业务代码尚未实施，待关键模型澄清。 |
 | 涉及文件 | 实际变更详见同PR差异；新后端主要为ruoyi-odm的OdmMessageCenterController、IOdmMessageCenterService/OdmMessageCenterServiceImpl、OdmMessageSyncService、message适配包、mcp/OdmMessageToolsConfiguration、12组Entity/Mapper/VO、请求BO；ruoyi-api新增DingTalkIdentityService/BusinessFileIngress，ruoyi-system实现复用绑定及文件上传；LoginHelper增加受控服务端身份作用域；前端messageCenter API、消息/沟通/账户/客户详情及3个业务面板，项目/任务/客户列表增量集成，OdmFilePanel及OdmBizFileServiceImpl增量权限保护。数据库变更：script/sql/update/update_odm_customer_message_center.sql（12张新表）及update_odm_customer_message_menu.sql（菜单/权限，不自动全授角色）。文档：客户消息中心设计与实现说明.md、客户消息中心_MCP_API_List.json（15项输入及返回Schema）。<br>前序记录： 本次实际修改：docs/基础优化/ODM演示版PRD.md。已核查参考：ruoyi-common/ruoyi-common-mcp/src/main/java/org/dromara/common/mcp/config/McpApiKeyFilterConfiguration.java、OdmMcpDemoToolsConfiguration.java；ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/OdmCustomer.java；plus-ui-6.X-Vue/src/views/odm/customer/index.vue。数据库变更及 MCP 方法实现：尚未编写。 |
 | 对应 PR | [PR #15](https://github.com/pzoey/mysys-all/pull/15)，目标6.X，现有分支codex/odm-customer-message-center；不直接合并。 |
 | 数据库变更 | 独立增量DDL与菜单脚本：`script/sql/update/update_odm_customer_message_center.sql`、`script/sql/update/update_odm_customer_message_menu.sql`，12张新表，未执行。原始消息幂等、联系人邮箱检索、消息线程、业务关系唯一、沟通请求幂等、审批来源唯一及处理/同步历史索引已编写。 |
 | MCP接口清单 | `searchCustomerMessages`、`getCustomerMessageDetail`、`getMessageThread`、`getMessageAttachments`、`getCustomerCommunicationHistory`、`getBusinessCommunicationHistory`、`createCustomerCommunication`、`updateCustomerMessageStatus`、`linkCustomerMessage`、`unlinkCustomerMessage`、`saveMessageAiAnalysis`、`confirmMessageAnalysis`、`getMessageProcessingInbox`、`createLeadTaskFromMessage`、`getMessageSyncStatus`；真实业务工具，共15项，合同见同目录《客户消息中心_MCP_API_List.json》。 |
-| 验证结果 | 2026-11-12：Java编译器语法解析覆盖ODM124份源码（含新增测试）及服务身份相关源码，无语法错误；Vue compiler-sfc覆盖25份ODM页面/组件的script setup及模板编译，错误0；15项工具Schema名称唯一且包含input/outputSchema。限制：本地只取得任务相关源码，未完成全工程依赖编译；MIME/线程/身份作用域JUnit已编写，尚未执行。正在通过独立Draft PR触发仓库现有CI；未执行SQL/真实邮箱/页面验收。不把语法解析当作完整编译或业务实测。<br>前序记录： 2026-11-12：完成上述静态核查；需求编号按当前分支最大 D18 递增为 D19，保留原台账。未运行编译、单测、SQL、真实邮箱同步、MCP 业务联调或页面验收。 |
+| 验证结果 | 2026-11-12，AI验证，代码提交 `1881afac63602c1c0e18ecb3f8bb5109a5954a30`，GitHub Actions [CI #30](https://github.com/pzoey/mysys-all/actions/runs/43141071785)：`mvn -B -ntp -pl ruoyi-admin -am test -DskipTests=false`、`mvn -B -ntp -pl ruoyi-admin -am package -DskipTests`、前端 `pnpm install --frozen-lockfile` / `pnpm build` 均成功，前后端构建产物上传成功。新增测试实际执行6项：LoginHelperServiceUserTest 2项、DataPermissionServiceContextTest 1项、ImapMessageChannelAdapterTest 2项、OdmMessageThreadTest 1项，均0失败/0错误/0跳过。此前CI #27在附件VO构造器处编译失败，已修复并由本轮完整复验通过；中间提交触发的旧流水线被新提交自动取消，不作为通过证据。另有本地ODM125份Java语法解析、25份Vue SFC脚本/模板编译、15项Schema完整性检查、基线24份SQL新增菜单ID无冲突检查。未执行数据库迁移、真实邮箱同步、MCP业务联调或页面业务验收；这些未验证项不冒充通过。后续仅更新本项文档和Schema的空值/日期说明，不改本次通过CI的业务代码，不重复运行全工程构建。<br>前序验证历史保留： 2026-11-12：Java编译器语法解析覆盖ODM124份源码（含新增测试）及服务身份相关源码，无语法错误；Vue compiler-sfc覆盖25份ODM页面/组件的script setup及模板编译，错误0；15项工具Schema名称唯一且包含input/outputSchema。限制：本地只取得任务相关源码，未完成全工程依赖编译；MIME/线程/身份作用域JUnit已编写，尚未执行。正在通过独立Draft PR触发仓库现有CI；未执行SQL/真实邮箱/页面验收。不把语法解析当作完整编译或业务实测。<br>前序记录： 2026-11-12：完成上述静态核查；需求编号按当前分支最大 D18 递增为 D19，保留原台账。未运行编译、单测、SQL、真实邮箱同步、MCP 业务联调或页面验收。 |
 | 验收记录 | 尚无用户明确确认测试通过。 |
 
 
 <details>
-<summary>D19 本次实际变更文件</summary>
+<summary>D19 本次实际变更文件（91项）</summary>
 
 ```text
 docs/基础优化/ODM演示版PRD.md
@@ -487,6 +487,8 @@ plus-ui-6.X-Vue/src/views/odm/project/detail.vue
 plus-ui-6.X-Vue/src/views/odm/task/detail.vue
 ruoyi-api/src/main/java/org/dromara/system/api/BusinessFileIngress.java
 ruoyi-api/src/main/java/org/dromara/system/api/DingTalkIdentityService.java
+ruoyi-common/ruoyi-common-mybatis/src/main/java/org/dromara/common/mybatis/helper/DataPermissionHelper.java
+ruoyi-common/ruoyi-common-mybatis/src/test/java/org/dromara/common/mybatis/helper/DataPermissionServiceContextTest.java
 ruoyi-common/ruoyi-common-satoken/src/main/java/org/dromara/common/satoken/utils/LoginHelper.java
 ruoyi-common/ruoyi-common-satoken/src/test/java/org/dromara/common/satoken/utils/LoginHelperServiceUserTest.java
 ruoyi-modules/ruoyi-odm/pom.xml
@@ -522,6 +524,7 @@ ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageAnalys
 ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageAttachmentVo.java
 ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageBusinessContextVo.java
 ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageDetailVo.java
+ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageFileVo.java
 ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageParticipantVo.java
 ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageProcessingVo.java
 ruoyi-modules/ruoyi-odm/src/main/java/org/dromara/odm/domain/vo/OdmMessageRelationVo.java
