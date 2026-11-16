@@ -76,6 +76,14 @@ public interface WorkflowService {
     StartProcessReturnDTO startWorkFlow(StartProcessDTO startProcess);
 
     /**
+     * 将草稿或退回状态的业务任务置为待办，不办理或跳过当前节点。
+     * 调用方须先完成业务权限校验；终态及没有当前任务的实例拒绝激活。
+     *
+     * @param businessId 业务ID
+     */
+    void activateBusinessTask(String businessId);
+
+    /**
      * 办理任务
      * 系统后台发起审批 无用户信息 需要忽略权限
      * completeTask.getVariables().put("ignore", true);
